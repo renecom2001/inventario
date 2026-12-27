@@ -121,12 +121,12 @@ h2.bay-head { justify-content: flex-start; gap: .5rem; }
 .shelf {
   --h: 9.5rem; --cell: 7.25rem;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); row-gap: 1.5rem;
-  margin-inline: calc(var(--gutter) * -1); padding-inline: calc(var(--gutter) - .5rem); overflow-x: clip;
+  margin-inline: calc(var(--gutter) * -1); padding-inline: calc(var(--gutter) - .5rem); overflow-x: clip; isolation: isolate;
 }
 .shelf li { position: relative; min-width: 0; }
 /* La tabla de la repisa sigue hasta el borde aunque la fila no se llene. */
 .shelf li::before {
-  content: ""; position: absolute; top: calc(var(--h) + 1rem); left: -2rem; width: 100vw; height: 1.0625rem; background: var(--board);
+  content: ""; position: absolute; z-index: -1; top: calc(var(--h) + 1rem); left: -2rem; width: 100vw; height: 1.0625rem; background: var(--board);
 }
 .shelf a { position: relative; display: block; text-decoration: none; }
 .stand { height: calc(var(--h) + 1rem); display: flex; align-items: flex-end; padding-inline: .5rem; }
