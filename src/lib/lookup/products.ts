@@ -57,6 +57,8 @@ const CONSOLES: [RegExp, string][] = [
 
 export const guessConsole = (title: string): string | null => CONSOLES.find(([pattern]) => pattern.test(title))?.[1] ?? null;
 
+const REVIEW = "Revisa el tipo, el nombre y el grupo antes de agregar.";
+
 export async function lookupProduct(barcode: Barcode, type: ItemType | null): Promise<Candidate[]> {
   const data = await getJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode.main}`);
   const items = (data as { items?: UpcItem[] } | null)?.items ?? [];
@@ -65,18 +67,45 @@ export async function lookupProduct(barcode: Barcode, type: ItemType | null): Pr
     const grouping = itemType === "videogame" ? guessConsole(item.title) : (item.brand || null);
     const unsure = type === null || (itemType === "videogame" && !grouping);
     return {
-      type: itemType,
-      title: item.title,
-      grouping,
-      year: null,
-      barcode: barcode.code,
+      ...blank(barcode), type: itemType, title: item.title, grouping,
       imageUrl: item.images?.find((url) => url.startsWith("https://")) ?? null,
       source: "upcitemdb" as const,
-      sourceUrl: null,
-      variant: "",
-      note: unsure ? "Revisa el tipo, el nombre y el grupo antes de agregar." : null,
-      series: null,
-      issueNumber: null,
+      note: unsure ? REVIEW : null,
     };
   });
+}
+
+interface ScandexGame { igdb_metadata?: { name?: string; platform?: { name?: string } | null } | null }
+
+/** ScanDex solo tiene videojuegos. Sus condiciones permiten guardar el nombre y la consola, no el identificador de IGDB. */
+export async function lookupGame(barcode: Barcode): Promise<Candidate[]> {
+  const token = process.env.SCANDEX_TOKEN;
+  if (!token) throw new SourceUnavailable("no tiene clave configurada");
+  const data = await getJson(`https://scandex.gamery.app/api/v2/lookup?value=${barcode.main}`, { Authorization: token });
+  const game = (data as ScandexGame | null)?.igdb_metadata;
+  if (!game?.name) return [];
+  const platform = game.platform?.name ?? null;
+  return [{
+    ...blank(barcode), type: "videogame", title: game.name, grouping: platform && (guessConsole(platform) ?? platform),
+    source: "scandex", note: platform ? null : REVIEW,
+  }];
+}
+
+interface GuruProduct { found?: boolean; name?: string; brand?: string; category_name?: string; web_url?: string }
+
+/** ProductGuru cubre productos en general, sin clave ni imágenes. Pide citar la fuente con enlace. */
+export async function lookupGeneral(barcode: Barcode, type: ItemType | null): Promise<Candidate[]> {
+  const data = (await getJson(`https://myproduct.guru/lookup/${barcode.main}.json`)) as GuruProduct | null;
+  if (!data?.name || data.found === false) return [];
+  const itemType = type ?? guessType(data.name, data.category_name ?? "");
+  return [{
+    ...blank(barcode), type: itemType, title: data.name,
+    grouping: itemType === "videogame" ? guessConsole(data.name) : (data.brand || null),
+    source: "productguru", sourceUrl: data.web_url?.startsWith("https://myproduct.guru/") ? data.web_url : "https://myproduct.guru",
+    note: REVIEW,
+  }];
+}
+
+function blank(barcode: Barcode) {
+  return { barcode: barcode.code, year: null, imageUrl: null, sourceUrl: null, variant: "", series: null, issueNumber: null };
 }

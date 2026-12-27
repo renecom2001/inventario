@@ -29,7 +29,7 @@ export interface Candidate {
   year: number | null;
   barcode: string | null;
   imageUrl: string | null;
-  source: "manual" | "metron" | "discogs" | "upcitemdb";
+  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru";
   sourceUrl: string | null;
   variant: string;
   /** Aviso para la persona, por ejemplo cuando la portada exacta no está confirmada. */

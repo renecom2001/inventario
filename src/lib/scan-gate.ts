@@ -5,14 +5,14 @@ const REPEAT_MS = 3000;
 
 /**
  * Decide cuándo una lectura de la cámara es definitiva.
- * Pide dos lecturas iguales, espera el suplemento de 5 dígitos de los cómics
+ * Pide dos lecturas iguales, espera el suplemento de 5 dígitos si puede ser un cómic
  * y no repite un código que sigue frente a la cámara.
  */
 export class ScanGate {
   private candidate: { main: string; best: string; since: number; reads: number } | null = null;
   private last: { main: string; code: string; at: number } | null = null;
 
-  push(raw: string, now: number): string | null {
+  push(raw: string, now: number, waitAddon = true): string | null {
     const parsed = parseBarcode(raw);
     if (!parsed) return null;
 
@@ -34,8 +34,10 @@ export class ScanGate {
       this.candidate.reads = 1;
       return null;
     }
+    // Solo los cómics llevan suplemento, y su código principal siempre es un UPC de 12 dígitos.
+    const mayGrow = waitAddon && parsed.main.length === 12;
     const hasAddon = this.candidate.best.length > parsed.main.length;
-    if (hasAddon ? parsed.code !== this.candidate.best : now - this.candidate.since < ADDON_WAIT_MS) return null;
+    if (hasAddon ? parsed.code !== this.candidate.best : mayGrow && now - this.candidate.since < ADDON_WAIT_MS) return null;
 
     const accepted = this.candidate.best;
     this.last = { main: parsed.main, code: accepted, at: now };

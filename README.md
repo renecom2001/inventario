@@ -17,6 +17,7 @@ Esta etapa no incluye precios de mercado.
    | `SESSION_SECRET` | Texto aleatorio de 32 caracteres o más (`openssl rand -hex 32`) |
    | `METRON_TOKEN` | Opcional. Identifica cómics y trae la lista de números de cada serie |
    | `DISCOGS_TOKEN` | Opcional. Identifica vinilos |
+   | `SCANDEX_TOKEN` | Opcional, recomendada. Identifica videojuegos |
 
 4. Aplica los cambios. Las tablas se crean solas en cada arranque.
 5. En **Settings**, sección **Networking**, usa **Generate Domain**. Abre esa dirección en el celular y agrégala a la pantalla de inicio.
@@ -27,7 +28,8 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 
 - **Metron:** crea una cuenta en [metron.cloud](https://metron.cloud), abre tu perfil, entra a **API Tokens** y usa **Generate Token**. Se muestra una sola vez.
 - **Discogs:** con tu cuenta, genera un token personal en [discogs.com/settings/developers](https://www.discogs.com/settings/developers).
-- **Videojuegos, LEGO, Blu-ray y otros** usan UPCitemdb sin clave, con un límite de 100 consultas al día.
+- **ScanDex (videojuegos):** crea una cuenta en [scandex.gamery.app](https://scandex.gamery.app/account) y copia tu clave personal. Es gratuita por ahora.
+- **LEGO, Blu-ray, coleccionables y juegos que ScanDex no conoce** usan UPCitemdb y después ProductGuru, sin clave. UPCitemdb cuenta 100 consultas al día por dirección IP, y la de Railway puede estar compartida con otras apps, así que su cupo puede aparecer agotado.
 
 Si una fuente no responde o no conoce el código, el artículo se captura a mano.
 
