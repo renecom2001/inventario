@@ -1,2 +1,52 @@
 # inventario
-inventario coleccion 
+
+Inventario de colección: cómics en inglés (también calificados por CGC), videojuegos, LEGO, coleccionables, vinilos y Blu-ray. Se escanea el código de barras con la cámara del celular, se agrega el artículo y, en cómics, cada serie muestra los números que faltan.
+
+Esta etapa no incluye precios de mercado.
+
+## Ponerlo en Railway
+
+1. En Railway, crea un proyecto con **Deploy from GitHub repo** y elige este repositorio.
+2. En el mismo proyecto agrega una base de datos **PostgreSQL**.
+3. En el servicio de la app, abre **Variables** y agrega:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+   | `APP_PASSWORD` | La contraseña con la que vas a entrar, de 8 caracteres o más |
+   | `SESSION_SECRET` | Texto aleatorio de 32 caracteres o más (`openssl rand -hex 32`) |
+   | `METRON_TOKEN` | Opcional. Identifica cómics y trae la lista de números de cada serie |
+   | `DISCOGS_TOKEN` | Opcional. Identifica vinilos |
+
+4. Aplica los cambios. Las tablas se crean solas en cada arranque.
+5. En **Settings**, sección **Networking**, usa **Generate Domain**. Abre esa dirección en el celular y agrégala a la pantalla de inicio.
+
+La cámara solo funciona con HTTPS, que Railway ya incluye.
+
+### Claves de las fuentes
+
+- **Metron:** crea una cuenta en [metron.cloud](https://metron.cloud), abre tu perfil, entra a **API Tokens** y usa **Generate Token**. Se muestra una sola vez.
+- **Discogs:** con tu cuenta, genera un token personal en [discogs.com/settings/developers](https://www.discogs.com/settings/developers).
+- **Videojuegos, LEGO, Blu-ray y otros** usan UPCitemdb sin clave, con un límite de 100 consultas al día.
+
+Si una fuente no responde o no conoce el código, el artículo se captura a mano.
+
+## Desarrollo
+
+Necesita Node 22 y PostgreSQL.
+
+```sh
+npm install
+cp .env.example .env.local   # y completa los valores
+node --env-file=.env.local scripts/migrate.mjs
+npm run dev
+```
+
+Pruebas (usa una base aparte, porque la vacían):
+
+```sh
+export TEST_DATABASE_URL=postgres://postgres@localhost:5432/scaneo_test
+npm run typecheck
+npm test
+npm run build && npm run test:e2e   # necesita Google Chrome; simula la cámara y las fuentes
+```

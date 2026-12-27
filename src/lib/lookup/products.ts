@@ -45,21 +45,38 @@ export function guessType(title: string, category: string): ItemType | null {
   return null;
 }
 
+const CONSOLES: [RegExp, string][] = [
+  [/switch 2/i, "Nintendo Switch 2"], [/\bswitch\b/i, "Nintendo Switch"], [/\bwii ?u\b/i, "Wii U"], [/\bwii\b/i, "Wii"],
+  [/game ?cube/i, "GameCube"], [/nintendo 64|\bn64\b/i, "Nintendo 64"], [/super nintendo|\bsnes\b/i, "Super Nintendo"],
+  [/\bnes\b/i, "NES"], [/\b3ds\b/i, "Nintendo 3DS"], [/nintendo ds|\bds\b/i, "Nintendo DS"], [/game ?boy advance|\bgba\b/i, "Game Boy Advance"],
+  [/game ?boy colou?r|\bgbc\b/i, "Game Boy Color"], [/game ?boy/i, "Game Boy"],
+  [/playstation 5|\bps5\b/i, "PlayStation 5"], [/playstation 4|\bps4\b/i, "PlayStation 4"], [/playstation 3|\bps3\b/i, "PlayStation 3"],
+  [/playstation 2|\bps2\b/i, "PlayStation 2"], [/\bvita\b/i, "PS Vita"], [/\bpsp\b|playstation portable/i, "PSP"], [/playstation|\bps1\b/i, "PlayStation"],
+  [/xbox series/i, "Xbox Series"], [/xbox one/i, "Xbox One"], [/xbox 360/i, "Xbox 360"], [/xbox/i, "Xbox"],
+];
+
+export const guessConsole = (title: string): string | null => CONSOLES.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+
 export async function lookupProduct(barcode: Barcode, type: ItemType | null): Promise<Candidate[]> {
   const data = await getJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode.main}`);
   const items = (data as { items?: UpcItem[] } | null)?.items ?? [];
-  return items.filter((item) => item.title).map((item) => ({
-    type: type ?? guessType(item.title, item.category ?? ""),
-    title: item.title,
-    grouping: item.brand || null,
-    year: null,
-    barcode: barcode.code,
-    imageUrl: item.images?.find((url) => url.startsWith("https://")) ?? null,
-    source: "upcitemdb" as const,
-    sourceUrl: null,
-    variant: "",
-    note: type === null || type === "videogame" ? "Revisa el nombre y el grupo antes de agregar." : null,
-    series: null,
-    issueNumber: null,
-  }));
+  return items.filter((item) => item.title).map((item) => {
+    const itemType = type ?? guessType(item.title, item.category ?? "");
+    const grouping = itemType === "videogame" ? guessConsole(item.title) : (item.brand || null);
+    const unsure = type === null || (itemType === "videogame" && !grouping);
+    return {
+      type: itemType,
+      title: item.title,
+      grouping,
+      year: null,
+      barcode: barcode.code,
+      imageUrl: item.images?.find((url) => url.startsWith("https://")) ?? null,
+      source: "upcitemdb" as const,
+      sourceUrl: null,
+      variant: "",
+      note: unsure ? "Revisa el tipo, el nombre y el grupo antes de agregar." : null,
+      series: null,
+      issueNumber: null,
+    };
+  });
 }

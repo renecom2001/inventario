@@ -1,0 +1,150 @@
+// Recorre la app en Chrome con una cámara simulada. Requiere `npm run build` y TEST_DATABASE_URL (la vacía).
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import pg from "pg";
+import { chromium } from "playwright-core";
+import { writeBarcodeVideo } from "./barcode-video.mjs";
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error("Falta TEST_DATABASE_URL");
+const base = "http://localhost:3111";
+const shots = process.env.SHOTS_DIR ?? "/tmp/scaneo-shots";
+mkdirSync(shots, { recursive: true });
+const video = `${shots}/comic.y4m`;
+writeBarcodeVideo(video, "759606095582", "00111");
+
+const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
+execFileSync("node", ["scripts/migrate.mjs"], { env: { ...process.env, DATABASE_URL: url } });
+const db = new pg.Client({ connectionString: url });
+await db.connect();
+await db.query("TRUNCATE series, series_issues, items, copies, pending_scans RESTART IDENTITY CASCADE");
+
+const server = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", "3111"], { env, stdio: "inherit" });
+for (let i = 0; ; i++) {
+  if ((await fetch(`${base}/api/salud`).catch(() => null))?.ok) break;
+  if (i === 60) throw new Error("El servidor no arrancó");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${video}`],
+});
+try {
+  assert.equal((await fetch(`${base}/api/buscar?codigo=1`)).status, 401);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ["camera"] });
+  context.setDefaultTimeout(10_000);
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => message.type() === "error" && !message.text().includes("401") && problems.push(message.text()));
+  const shot = (name) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+  const typeCode = async (code) => {
+    await page.getByLabel("Escribir el código").fill(code);
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  };
+
+  // Acceso
+  await page.goto(`${base}/tiradas`);
+  assert.equal(new URL(page.url()).pathname, "/entrar");
+  await page.getByLabel("Contraseña").fill("equivocada");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByText("La contraseña no es correcta.").waitFor();
+  await page.getByLabel("Contraseña").fill("prueba-e2e");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByRole("heading", { name: "Tu inventario está vacío" }).waitFor();
+  await shot("1-vacio");
+
+  // Cámara: lee el cómic con su suplemento y lo identifica
+  await page.goto(`${base}/escanear`);
+  await page.getByText("Agregar al inventario").waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByLabel("Número", { exact: true }).inputValue(), "1");
+  assert.equal(await page.getByLabel("Código de barras").inputValue(), "75960609558200111");
+  await shot("2-formulario");
+  await page.getByText("Agregar al inventario").dblclick();
+  await page.getByText("ya está en tu inventario").waitFor();
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM copies")).rows[0].n, 1);
+
+  // La cámara sigue viendo el mismo código: ahora dice que ya lo tienes
+  await page.getByRole("heading", { name: /Ya tienes Phoenix/ }).waitFor({ timeout: 20_000 });
+
+  // Tirada con catálogo, y alta desde un número faltante con CGC
+  await page.goto(`${base}/tiradas`);
+  await page.getByText("1 de 5").waitFor();
+  await page.getByRole("link", { name: /Phoenix/ }).click();
+  await page.getByText("Tienes 1 de 5. Te faltan 4.").waitFor();
+  await page.getByRole("link", { name: /Número 3, te falta/ }).click();
+  await page.getByRole("radio", { name: "Calificado" }).check();
+  await page.getByLabel("Calificación").fill("9.8");
+  await page.getByLabel("Número de certificado").fill("4012345001");
+  await shot("3-cgc");
+  await page.getByText("Agregar al inventario").click();
+  await page.getByText("ya está en tu inventario").waitFor();
+  await page.goto(`${base}/serie/1`);
+  await page.getByText("Tienes 2 de 5. Te faltan 3.").waitFor();
+  await page.getByLabel("Hasta").fill("3");
+  await page.getByRole("button", { name: "Guardar rango" }).click();
+  await page.getByText("Tienes 2 de 3. Te falta 1.").waitFor();
+  await shot("4-serie");
+
+  // Sin cámara: videojuego por código, código desconocido a mano
+  const plain = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await context.storageState() });
+  await plain.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("x", "NotAllowedError")); });
+  plain.setDefaultTimeout(10_000);
+  const page2 = await plain.newPage();
+  page2.on("pageerror", (error) => problems.push(error.message));
+  await page2.goto(`${base}/escanear?tipo=videogame`);
+  await page2.getByText("La cámara está bloqueada").waitFor();
+  await page2.getByLabel("Escanear varios seguidos").check();
+  const type2 = async (code) => {
+    await page2.getByLabel("Escribir el código").fill(code);
+    await page2.getByRole("button", { name: "Buscar", exact: true }).click();
+  };
+  await type2("045496870010");
+  await page2.getByText("Super Mario 64 Nintendo 64 agregado").waitFor();
+  await type2("045496870010");
+  await page2.getByText("Ya tenías Super Mario 64").waitFor();
+  await type2("5702016617245");
+  await page2.getByText("Quedó en pendientes por revisar").waitFor();
+  await type2("123");
+  await page2.getByText("Ese código no es válido").waitFor();
+  await page2.screenshot({ path: `${shots}/5-varios.png`, fullPage: true });
+
+  await page2.goto(`${base}/pendientes`);
+  await page2.getByRole("link", { name: "Completar" }).click();
+  await page2.getByRole("button", { name: "Capturar a mano" }).click();
+  await page2.getByRole("radio", { name: "LEGO" }).check();
+  await page2.getByLabel("Nombre").fill("Millennium Falcon 75192");
+  await page2.getByLabel("Tema").fill("Star Wars");
+  await page2.getByText("Agregar al inventario").click();
+  await page2.getByText("ya está en tu inventario").waitFor();
+  await page2.goto(`${base}/pendientes`);
+  await page2.getByText("No queda ninguno por revisar.").waitFor();
+
+  // Borrar el último ejemplar devuelve el número a los faltantes
+  await page.goto(`${base}/serie/1`);
+  await page.getByRole("link", { name: /Número 3, lo tienes/ }).click();
+  await page.getByRole("button", { name: "Borrar" }).click();
+  await page.getByRole("button", { name: "Borrar artículo" }).click();
+  await page.getByText("Tienes 1 de 3. Te faltan 2.").waitFor();
+
+  await page.goto(base);
+  await page.getByRole("heading", { name: "3 artículos en tu colección" }).waitFor();
+  await shot("6-inicio");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot("7-escritorio");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const path of ["/", "/tiradas", "/serie/1", "/tipo/comic", "/articulo/1"]) {
+      await page.goto(base + path);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} se desborda a ${width}px`);
+    }
+  }
+  assert.deepEqual(problems, []);
+  console.log("Recorrido completo: correcto");
+} finally {
+  await browser.close();
+  server.kill();
+  await db.end();
+}

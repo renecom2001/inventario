@@ -28,9 +28,9 @@
 
 ## Tasks
 
-- [ ] **1. Lógica pura.** `barcode.ts` (`parseBarcode(raw): Barcode|null`), `issues.ts` (`normalizeIssue`, `compareIssues`, `buildRun`), `scan-gate.ts` (`ScanGate.push(code, now)`). Pruebas en `tests/unit.test.ts`.
-- [ ] **2. Datos.** `migrations/001_init.sql`, `scripts/migrate.mjs`, `repo.ts`. Pruebas contra PostgreSQL en `tests/repo.test.ts`.
-- [ ] **3. Fuentes.** `lookup/` con Metron, Discogs y UPCitemdb. Pruebas con respuestas simuladas en `tests/lookup.test.ts`.
-- [ ] **4. Acceso y API.** Sesión firmada, `proxy.ts`, rutas en `src/app/api`.
-- [ ] **5. Pantallas.** Inicio, escáner, tipo, artículo, tiradas, serie, pendientes.
-- [ ] **6. Prueba completa.** Chrome con cámara simulada en `tests/e2e.mjs`.
+- [x] **1. Lógica pura.** `barcode.ts` (`parseBarcode(raw): Barcode|null`), `issues.ts` (`normalizeIssue`, `compareIssues`, `buildRun`), `scan-gate.ts` (`ScanGate.push(code, now)`). Pruebas en `tests/unit.test.ts`.
+- [x] **2. Datos.** `migrations/001_init.sql`, `scripts/migrate.mjs`, `repo.ts`. Pruebas contra PostgreSQL en `tests/repo.test.ts`.
+- [x] **3. Fuentes.** `lookup/` con Metron, Discogs y UPCitemdb. Pruebas con respuestas simuladas en `tests/lookup.test.ts`.
+- [x] **4. Acceso y API.** Sesión firmada, `proxy.ts`, rutas en `src/app/api`.
+- [x] **5. Pantallas.** Inicio, escáner, tipo, artículo, tiradas, serie, pendientes.
+- [x] **6. Prueba completa.** Chrome con cámara simulada en `tests/e2e.mjs`.

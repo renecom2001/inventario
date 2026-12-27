@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parseBarcode } from "../src/lib/barcode";
 import { fetchSeriesIssues, lookupComic } from "../src/lib/lookup/metron";
-import { guessType, lookupProduct, lookupVinyl } from "../src/lib/lookup/products";
+import { guessConsole, guessType, lookupProduct, lookupVinyl } from "../src/lib/lookup/products";
 
 const calls: { url: string; auth: string | null }[] = [];
 let respond: (url: string) => { status?: number; body: unknown };
@@ -66,5 +66,8 @@ it("UPCitemdb: propone el tipo y descarta imágenes sin https", async () => {
   expect(guessType("Dune [Blu-ray]", "Media > DVDs & Videos")).toBe("bluray");
   expect(guessType("Funko POP Vinyl Figure Batman", "Toys")).toBe("collectible");
   expect(guessType("Mario Kart", "Software > Video Game Software")).toBe("videogame");
+  expect(guessConsole("Halo 3 - Xbox 360")).toBe("Xbox 360");
+  expect(guessConsole("God of War PS2 Greatest Hits")).toBe("PlayStation 2");
+  expect(guessConsole("Zelda Wii U")).toBe("Wii U");
   expect(guessType("Agua mineral", "Food")).toBeNull();
 });
