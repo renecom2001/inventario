@@ -7,7 +7,7 @@ import { getItem } from "@/lib/repo";
 import { TYPE_INFO } from "@/lib/types";
 import { AddCopy, DeleteCopy } from "./copies";
 
-const SOURCES: Record<string, string> = { metron: "Datos de Metron", discogs: "Data provided by Discogs.", productguru: "Data: ProductGuru" };
+const SOURCES: Record<string, string> = { metron: "Datos de Metron", discogs: "Data provided by Discogs.", productguru: "Data: ProductGuru", wikidata: "Ficha en Wikidata" };
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();

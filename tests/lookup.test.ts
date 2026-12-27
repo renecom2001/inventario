@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parseBarcode } from "../src/lib/barcode";
 import { fetchSeriesIssues, lookupComic } from "../src/lib/lookup/metron";
-import { guessConsole, guessType, lookupProduct, lookupVinyl } from "../src/lib/lookup/products";
+import { guessConsole } from "../src/lib/consoles";
+import { guessType, lookupProduct, lookupVinyl } from "../src/lib/lookup/products";
 
 const calls: { url: string; auth: string | null }[] = [];
 let respond: (url: string) => { status?: number; body: unknown };

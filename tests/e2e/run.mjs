@@ -131,7 +131,6 @@ try {
 
   await page2.goto(`${base}/pendientes`);
   await page2.getByRole("link", { name: "Completar" }).click();
-  await page2.getByRole("button", { name: "Capturar a mano" }).click();
   await page2.getByRole("radio", { name: "LEGO" }).check();
   await page2.getByLabel("Nombre").fill("Millennium Falcon 75192");
   await page2.getByLabel("Tema").fill("Star Wars");
@@ -139,6 +138,22 @@ try {
   await page2.getByText("ya está en tu inventario").waitFor();
   await page2.goto(`${base}/pendientes`);
   await page2.getByText("No queda ninguno por revisar.").waitFor();
+
+  // Un juego que ninguna fuente conoce se busca por nombre, y después su código ya se reconoce
+  await page2.goto(`${base}/escanear?tipo=videogame`);
+  await type2("5035228125216");
+  await page2.getByText("Este código no está en las fuentes gratuitas").waitFor();
+  await page2.getByLabel("Nombre").fill("FC 27");
+  await page2.getByRole("button", { name: "Buscar juego por nombre" }).click();
+  await page2.screenshot({ path: `${shots}/8-juego.png`, fullPage: true });
+  await page2.getByRole("button", { name: /EA Sports FC 27 \(2026\)/ }).click();
+  await page2.getByRole("radio", { name: "PlayStation 5" }).check();
+  await page2.screenshot({ path: `${shots}/9-consola.png`, fullPage: true });
+  assert.equal(await page2.getByLabel("Consola", { exact: true }).inputValue(), "PlayStation 5");
+  await page2.getByText("Agregar al inventario").click();
+  await page2.getByText("ya está en tu inventario").waitFor();
+  await type2("5035228125216");
+  await page2.getByRole("heading", { name: "Ya tienes EA Sports FC 27" }).waitFor();
 
   // Borrar el último ejemplar devuelve el número a los faltantes
   await page.goto(`${base}/serie/1`);
@@ -148,7 +163,7 @@ try {
   await page.getByText("Tienes 1 de 3. Te faltan 2.").waitFor();
 
   await page.goto(base);
-  await page.getByRole("heading", { name: "3 artículos en tu colección" }).waitFor();
+  await page.getByRole("heading", { name: "4 artículos en tu colección" }).waitFor();
   await shot("6-inicio");
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot("7-escritorio");

@@ -2,7 +2,8 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { SeriesOption } from "@/lib/lookup/metron";
-import { ITEM_TYPES, TYPE_INFO, type Candidate, type ItemType } from "@/lib/types";
+import { CONSOLE_NAMES } from "@/lib/consoles";
+import { ITEM_TYPES, TYPE_INFO, type Candidate, type GameOption, type ItemType } from "@/lib/types";
 import { CopyFields, readCopy } from "./copy-fields";
 import { messageOf, request } from "./request";
 
@@ -19,6 +20,9 @@ interface Props {
 export function ItemForm({ start, known, onSaved, onCancel }: Props) {
   const [type, setType] = useState<ItemType>(start.type ?? "comic");
   const [title, setTitle] = useState(start.title ?? "");
+  const [grouping, setGrouping] = useState(start.grouping ?? "");
+  const [games, setGames] = useState<GameOption[] | null>(null);
+  const [game, setGame] = useState<GameOption | null>(null);
   const [series, setSeries] = useState({ name: start.series?.name ?? "", yearBegan: start.series?.yearBegan ?? null, volume: start.series?.volume ?? null, metronId: start.series?.metronId ?? null });
   const [options, setOptions] = useState<SeriesOption[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +54,27 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
     }
   }
 
+  async function searchGames() {
+    setBusy(true);
+    setError(null);
+    setGame(null);
+    try {
+      setGames((await request<{ games: GameOption[] }>(`/api/juegos/buscar?nombre=${encodeURIComponent(title)}`)).games);
+    } catch (caught) {
+      showError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function pickGame(picked: GameOption) {
+    setGame(picked);
+    setGames(null);
+    setTitle(picked.title);
+    if (picked.consoles.length === 1) setGrouping(picked.consoles[0]!);
+    else if (!picked.consoles.includes(grouping)) setGrouping("");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -57,8 +82,9 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
     setError(null);
     try {
       const saved = await request<Omit<Saved, "title">>("/api/articulos", "POST", {
-        ...start, clientId, type, title, barcode: form.get("barcode"),
-        grouping: form.get("grouping"), variant: form.get("variant"),
+        ...start, ...(type === "videogame" && game ? { year: game.year, source: "wikidata", sourceUrl: game.sourceUrl, imageUrl: null } : {}),
+        clientId, type, title, barcode: form.get("barcode"),
+        grouping, variant: form.get("variant"),
         series: type === "comic" ? series : null, issueNumber: form.get("issueNumber"),
         copy: readCopy(form),
       });
@@ -75,7 +101,7 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
         <legend className="field">Tipo</legend>
         {ITEM_TYPES.map((option) => (
           <label key={option}>
-            <input type="radio" name="type" checked={type === option} onChange={() => setType(option)} />
+            <input type="radio" name="type" checked={type === option} onChange={() => { setType(option); setGrouping(option === start.type ? (start.grouping ?? "") : ""); }} />
             <span>{TYPE_INFO[option].one}</span>
           </label>
         ))}
@@ -119,11 +145,35 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
           </div>
         </>
       ) : (
-        <label>Nombre<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={300} /></label>
+        <label>Nombre<input value={title} onChange={(e) => { setTitle(e.target.value); setGame(null); setGames(null); }} required maxLength={300} autoComplete="off" /></label>
+      )}
+      {type === "videogame" && !game && title.trim().length > 1 && title !== start.title && (
+        <button type="button" onClick={searchGames} disabled={busy}>Buscar juego por nombre</button>
+      )}
+      {type === "videogame" && games && (games.length === 0
+        ? <p className="muted">El catálogo no tiene un juego con ese nombre. Prueba con el nombre en inglés, o guárdalo como lo escribiste.</p>
+        : <div className="options" aria-label="Juegos encontrados">
+            {games.map((g) => (
+              <button type="button" key={g.sourceUrl} onClick={() => pickGame(g)}>
+                {g.title}{g.year ? ` (${g.year})` : ""}{g.consoles.length > 0 ? `, ${g.consoles.join(", ")}` : ""}
+              </button>
+            ))}
+          </div>)}
+      {type === "videogame" && game && game.consoles.length > 1 && (
+        <fieldset className="choices">
+          <legend className="field">¿De qué consola es el tuyo?</legend>
+          {game.consoles.map((name) => (
+            <label key={name}>
+              <input type="radio" name="console" checked={grouping === name} onChange={() => setGrouping(name)} />
+              <span>{name}</span>
+            </label>
+          ))}
+        </fieldset>
       )}
 
       <div className="grid2">
-        <label>{info.grouping}<input name="grouping" key={type} defaultValue={type === start.type || !start.type ? (start.grouping ?? "") : ""} placeholder={info.groupingHint} maxLength={120} /></label>
+        <label>{info.grouping}<input name="grouping" value={grouping} onChange={(e) => setGrouping(e.target.value)} list={type === "videogame" ? "consoles" : undefined} placeholder={info.groupingHint} maxLength={120} /></label>
+        <datalist id="consoles">{CONSOLE_NAMES.map((name) => <option key={name} value={name} />)}</datalist>
         <label>Variante o edición<input name="variant" defaultValue={start.variant ?? ""} maxLength={120} /></label>
       </div>
       <label>Código de barras<input name="barcode" inputMode="numeric" defaultValue={start.barcode ?? ""} /></label>

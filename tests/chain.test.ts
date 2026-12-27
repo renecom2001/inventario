@@ -37,11 +37,13 @@ it("si UPCitemdb está en su límite, responde la siguiente fuente", async () =>
 
 it("si nadie lo tiene, distingue desconocido de sin respuesta", async () => {
   replies = {};
-  expect(await lookup(PS5, "lego")).toMatchObject({ status: "not_found", message: "UPCitemdb o ProductGuru no tienen este código. Captura los datos a mano." });
+  expect(await lookup(PS5, "lego")).toMatchObject({ status: "not_found", message: expect.stringContaining("no está en las fuentes gratuitas") });
   replies = { ...limited, "myproduct.guru": { body: { found: false } } };
   const { status, message } = await lookup(PS5, "lego");
   expect(status).toBe("unavailable");
-  expect(message).toContain("UPCitemdb llegó a su límite");
+  expect(message).not.toContain("UPCitemdb");
+  replies = { "scandex.gamery.app": { status: 401, body: {} } };
+  expect((await lookup(PS5, "videogame")).message).toContain("ScanDex rechazó la clave");
 });
 
 it("un cómic no gasta consultas en fuentes de productos", async () => {

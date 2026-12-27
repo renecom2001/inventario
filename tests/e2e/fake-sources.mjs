@@ -13,6 +13,12 @@ function answer(url) {
   if (url.hostname === "api.upcitemdb.com") {
     return { items: url.searchParams.get("upc") === "045496870010" ? [{ title: "Super Mario 64 Nintendo 64", brand: "Nintendo", category: "Video Game Software", images: [] }] : [] };
   }
+  if (url.hostname === "www.wikidata.org") {
+    const names = { Q90: "PlayStation 5", Q91: "PlayStation 4" };
+    const claims = { P400: ["Q90", "Q91"].map((id) => ({ mainsnak: { datavalue: { value: { id } } } })), P577: [{ mainsnak: { datavalue: { value: { time: "+2026-09-25T00:00:00Z" } } } }] };
+    if (url.searchParams.get("action") === "query") return { query: { search: [{ title: "Q1" }] } };
+    return { entities: Object.fromEntries(url.searchParams.get("ids").split("|").map((id) => [id, { id, labels: { en: { value: names[id] ?? "EA Sports FC 27" } }, claims: names[id] ? {} : claims }])) };
+  }
   if (url.hostname === "myproduct.guru") return { found: false };
   return null;
 }

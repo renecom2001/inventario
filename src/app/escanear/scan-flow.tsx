@@ -28,7 +28,7 @@ function blankFrom(code: string, type: ItemType | null): Partial<Candidate> {
   const parsed = parseBarcode(code);
   const addon = parsed && comicAddon(parsed);
   const comic = type === "comic" || (type === null && addon);
-  return { type: comic ? "comic" : type ?? "collectible", barcode: code, issueNumber: comic && addon ? addon.issue : null };
+  return { type: comic ? "comic" : type ?? "videogame", barcode: code, issueNumber: comic && addon ? addon.issue : null };
 }
 
 const lookupPath = (code: string, type: ItemType | null) => `/api/buscar?codigo=${code}${type ? `&tipo=${type}` : ""}`;
@@ -50,7 +50,9 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
       const result = await request<LookupResult>(lookupPath(code, as));
       const [only] = result.candidates;
       if (result.owned.length === 0 && result.candidates.length === 1 && only) setStep({ name: "form", start: only, code });
-      else setStep({ name: "result", result });
+      else if (result.owned.length === 0 && result.candidates.length === 0 && blankFrom(code, as).type !== "comic") {
+        setStep({ name: "form", start: { ...blankFrom(code, as), note: result.message }, code });
+      } else setStep({ name: "result", result });
     } catch (caught) {
       setError(messageOf(caught));
       setStep({ name: "scan" });

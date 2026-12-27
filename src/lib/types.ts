@@ -29,7 +29,7 @@ export interface Candidate {
   year: number | null;
   barcode: string | null;
   imageUrl: string | null;
-  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru";
+  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru" | "wikidata";
   sourceUrl: string | null;
   variant: string;
   /** Aviso para la persona, por ejemplo cuando la portada exacta no está confirmada. */
@@ -37,6 +37,9 @@ export interface Candidate {
   series: { name: string; yearBegan: number | null; volume: number | null; metronId: number | null } | null;
   issueNumber: string | null;
 }
+
+/** Un juego encontrado por nombre, con las consolas en las que salió. */
+export interface GameOption { title: string; year: number | null; consoles: string[]; sourceUrl: string }
 
 export interface OwnedMatch {
   itemId: number;

@@ -31,7 +31,7 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 - **ScanDex (videojuegos):** crea una cuenta en [scandex.gamery.app](https://scandex.gamery.app/account) y copia tu clave personal. Es gratuita por ahora.
 - **LEGO, Blu-ray, coleccionables y juegos que ScanDex no conoce** usan UPCitemdb y después ProductGuru, sin clave. UPCitemdb cuenta 100 consultas al día por dirección IP, y la de Railway puede estar compartida con otras apps, así que su cupo puede aparecer agotado.
 
-Si una fuente no responde o no conoce el código, el artículo se captura a mano.
+Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 
 ## Desarrollo
 

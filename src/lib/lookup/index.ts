@@ -46,10 +46,16 @@ export async function lookup(raw: string, type: ItemType | null): Promise<Lookup
       failures.push(`${source.name} ${error.message}`);
     }
   }
-  const names = sources.map((s) => s.name);
-  if (failures.length === 0) {
-    return { ...base, status: "not_found", message: `${new Intl.ListFormat("es", { type: "disjunction" }).format(names)} no ${names.length > 1 ? "tienen" : "tiene"} este código. Captura los datos a mano.` };
+  if (failures.length > 0) console.warn(`Búsqueda de ${barcode.code}: ${failures.join(". ")}`);
+
+  if (sources[0]!.name === "Metron") {
+    const reason = failures[0] ?? "Metron no tiene este código";
+    return { ...base, status: failures.length > 0 ? "unavailable" : "not_found", message: `${reason}. Puedes capturar los datos a mano.` };
   }
-  const intro = failures.length < sources.length ? "Las fuentes que respondieron no tienen este código. " : "";
-  return { ...base, status: "unavailable", message: `${intro}${failures.join(". ")}. Puedes capturar los datos a mano.` };
+  const message = failures.length === sources.length
+    ? "Las fuentes no respondieron. Completa los datos: se guardan con su código y la próxima vez la app lo reconoce."
+    : "Este código no está en las fuentes gratuitas. Completa los datos: se guardan con su código y la próxima vez la app lo reconoce.";
+  // Lo único que la persona puede arreglar es una clave que falta o que no sirve.
+  const badKey = failures.filter((failure) => failure.includes("clave"));
+  return { ...base, status: failures.length > 0 ? "unavailable" : "not_found", message: [message, ...badKey.map((failure) => `${failure}.`)].join(" ") };
 }
