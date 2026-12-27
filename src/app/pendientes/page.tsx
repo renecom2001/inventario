@@ -12,8 +12,8 @@ export default async function PendingPage() {
   const pending = await listPending();
   return (
     <>
-      <main className="page stack loose">
-        <header>
+      <main className="page">
+        <header className="head">
           <Link href="/" className="back">Volver al inventario</Link>
           <h1>Códigos por revisar</h1>
         </header>
@@ -23,7 +23,7 @@ export default async function PendingPage() {
               <li key={scan.barcode}>
                 <div className="line">
                   <div className="grow">
-                    <strong>{scan.barcode}</strong>{scan.type && `, ${TYPE_INFO[scan.type].one.toLowerCase()}`}
+                    <strong className="code">{scan.barcode}</strong>{scan.type && `, ${TYPE_INFO[scan.type].one.toLowerCase()}`}
                     <p className="muted small">{scan.reason}</p>
                   </div>
                   <div className="row">
