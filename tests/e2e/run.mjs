@@ -127,6 +127,8 @@ try {
   await page2.getByText("Quedó en pendientes por revisar").waitFor();
   await type2("123");
   await page2.getByText("Ese código no es válido").waitFor();
+  await type2("1463338591");
+  await page2.getByText("Faltan dígitos").waitFor();
   await page2.screenshot({ path: `${shots}/5-varios.png`, fullPage: true });
 
   await page2.goto(`${base}/pendientes`);

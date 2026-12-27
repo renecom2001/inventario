@@ -95,7 +95,12 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
     event.preventDefault();
     const field = event.currentTarget.elements.namedItem("code") as HTMLInputElement;
     const parsed = parseBarcode(field.value);
-    if (!parsed) return setError("Ese código no es válido. Revisa los dígitos.");
+    if (!parsed) {
+      const digits = field.value.replace(/\D/g, "").length;
+      return setError(digits === 10 || digits === 11
+        ? "Faltan dígitos. Escribe también los números pequeños de los extremos: son 12 o 13 en total."
+        : "Ese código no es válido. Revisa los dígitos.");
+    }
     setError(null);
     field.value = "";
     onCode(parsed.code);
