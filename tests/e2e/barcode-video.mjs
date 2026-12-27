@@ -5,7 +5,7 @@ const invert = (bits) => bits.replace(/./g, (b) => (b === "0" ? "1" : "0"));
 const G = L.map((bits) => [...invert(bits)].reverse().join(""));
 const ADDON_PARITY = ["GGLLL", "GLGLL", "GLLGL", "GLLLG", "LGGLL", "LLGGL", "LLLGG", "LGLGL", "LGLLG", "LLGLG"];
 
-function upcBits(code) {
+export function upcBits(code) {
   const digits = [...code].map(Number);
   return "101" + digits.slice(0, 6).map((d) => L[d]).join("") + "01010" + digits.slice(6).map((d) => invert(L[d])).join("") + "101";
 }

@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import pg from "pg";
 import { chromium } from "playwright-core";
-import { writeBarcodeVideo } from "./barcode-video.mjs";
+import { upcBits, writeBarcodeVideo } from "./barcode-video.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error("Falta TEST_DATABASE_URL");
@@ -96,6 +96,24 @@ try {
   page2.on("pageerror", (error) => problems.push(error.message));
   await page2.goto(`${base}/escanear?tipo=videogame`);
   await page2.getByText("La cámara está bloqueada").waitFor();
+
+  // La foto funciona aunque la cámara en vivo esté bloqueada
+  const photo = async (text) => Buffer.from((await page2.evaluate((bits) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 3000, height: 4000 });
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ddd";
+    context.fillRect(0, 0, 3000, 4000);
+    context.fillStyle = "#111";
+    [...bits].forEach((bit, i) => bit === "1" && context.fillRect(900 + i * 9, 1700, 9, 500));
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  }, text)), "base64");
+  const takePhoto = async (bits) => page2.getByLabel("Tomar foto del código").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await photo(bits) });
+  await takePhoto("");
+  await page2.getByText("No se encontró un código en la foto").waitFor();
+  await takePhoto(upcBits("045496870010"));
+  await page2.getByText("Agregar al inventario").waitFor();
+  assert.equal(await page2.getByLabel("Código de barras").inputValue(), "045496870010");
+  await page2.getByRole("button", { name: "Cancelar" }).click();
   await page2.getByLabel("Escanear varios seguidos").check();
   const type2 = async (code) => {
     await page2.getByLabel("Escribir el código").fill(code);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { comicAddon, parseBarcode } from "../src/lib/barcode";
 import { buildRun, compareIssues, normalizeIssue } from "../src/lib/issues";
+import { closeUpLens, rearLenses, visibleArea } from "../src/lib/camera";
 import { ScanGate } from "../src/lib/scan-gate";
 
 const COMIC = "75960609558200111";
@@ -70,6 +71,13 @@ describe("ScanGate", () => {
     gate.push("759606095582", 0);
     expect(gate.push("759606095582", 1300)).toBe("759606095582");
   });
+  it("no espera un suplemento que no puede existir", () => {
+    const gate = new ScanGate();
+    gate.push("0711719577966", 0, false);
+    expect(gate.push("0711719577966", 100, false)).toBe("711719577966");
+    gate.push("5702016617245", 200);
+    expect(gate.push("5702016617245", 300)).toBe("5702016617245");
+  });
   it("distingue dos números seguidos de la misma serie", () => {
     const gate = new ScanGate();
     gate.push(COMIC, 0);
@@ -85,5 +93,23 @@ describe("ScanGate", () => {
     expect(gate.push(COMIC, 4000)).toBeNull();
     expect(gate.push(COMIC, 8000)).toBeNull();
     expect(gate.push(COMIC, 8200)).toBe(COMIC);
+  });
+});
+
+describe("cámara", () => {
+  const lens = (label: string) => ({ deviceId: label, label });
+  it("elige la que enfoca de cerca, en inglés o español", () => {
+    const pro = ["Front Camera", "Back Camera", "Back Dual Wide Camera", "Back Triple Camera", "Back Ultra Wide Camera"].map(lens);
+    expect(closeUpLens(pro)?.label).toBe("Back Triple Camera");
+    expect(closeUpLens(["Cámara frontal", "Cámara trasera", "Cámara trasera doble con gran angular"].map(lens))?.label).toBe("Cámara trasera doble con gran angular");
+    expect(rearLenses(pro)).toHaveLength(4);
+  });
+  it("no cambia si no hay una mejor, y descarta la doble con telefoto", () => {
+    expect(closeUpLens(["Back Camera", "Back Dual Camera"].map(lens))).toBeNull();
+    expect(closeUpLens([lens("")])).toBeNull();
+  });
+  it("calcula la parte visible del video", () => {
+    expect(visibleArea({ width: 2160, height: 3840 }, { width: 360, height: 270 })).toEqual({ x: 0, y: 1110, width: 2160, height: 1620 });
+    expect(visibleArea({ width: 1920, height: 1080 }, { width: 300, height: 300 })).toEqual({ x: 420, y: 0, width: 1080, height: 1080 });
   });
 });

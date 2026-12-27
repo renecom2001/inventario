@@ -13,6 +13,7 @@ function answer(url) {
   if (url.hostname === "api.upcitemdb.com") {
     return { items: url.searchParams.get("upc") === "045496870010" ? [{ title: "Super Mario 64 Nintendo 64", brand: "Nintendo", category: "Video Game Software", images: [] }] : [] };
   }
+  if (url.hostname === "myproduct.guru") return { found: false };
   return null;
 }
 

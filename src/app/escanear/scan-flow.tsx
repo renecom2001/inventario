@@ -149,7 +149,7 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
     <div className="stack">
       {saved && <p className="notice" role="status"><Link href={saved.seriesId ? `/serie/${saved.seriesId}` : `/articulo/${saved.itemId}`}>{saved.title}</Link> ya está en tu inventario.</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
-      <Scanner onCode={onCode} />
+      <Scanner onCode={onCode} waitAddon={type === null || type === "comic"} />
       <label className="check"><input type="checkbox" checked={batch} onChange={(e) => setBatch(e.target.checked)} />Escanear varios seguidos</label>
       {batch && <p className="muted small">Se agrega lo que se identifique sin dudas, con el primer estado de cada tipo (por ejemplo, "Sin calificar"). Lo demás queda en pendientes.</p>}
       {log.length > 0 && (
