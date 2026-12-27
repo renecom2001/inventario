@@ -31,7 +31,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Query }
 
   return (
     <>
-      <main className="page stack">
+      <main className="page narrow stack">
         <h1>Escanear</h1>
         <ScanFlow known={known} initialType={isItemType(tipo) ? tipo : null} initialCode={code} start={start} />
       </main>
