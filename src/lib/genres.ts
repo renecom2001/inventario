@@ -4,8 +4,8 @@ type Rules = [RegExp, string][];
 // De lo que más distingue a lo más general: se guardan los dos primeros que apliquen.
 const WORK_RULES: Rules = [
   [/horror/i, "Terror"], [/sport|football|soccer|basketball|baseball|golf|tennis|wrestling|skateboard/i, "Deportes"], [/racing|driving/i, "Carreras"],
-  [/fighting|beat ['’]?em up|brawler/i, "Peleas"], [/role[- ]playing|\brpg\b/i, "Rol"], [/shoot/i, "Disparos"], [/platform/i, "Plataformas"],
-  [/strategy|tactic|tower defen[sc]e|\bmoba\b/i, "Estrategia"], [/puzzle/i, "Puzles"], [/music|rhythm|dance/i, "Música"], [/party/i, "Fiesta"],
+  [/fighting|beat ['’]?em up|brawler/i, "Peleas"], [/role[- ]playing|\brpg\b/i, "Rol"], [/shoot/i, "Acción"], [/platform/i, "Plataformas"],
+  [/strategy|tactic|tower defen[sc]e|\bmoba\b/i, "Estrategia"], [/puzzle/i, "Rompecabezas"], [/music|rhythm|dance/i, "Música"], [/party/i, "Fiesta"],
   [/card|board game|quiz|trivia/i, "Mesa y cartas"], [/visual novel/i, "Novela visual"], [/simulat/i, "Simulación"], [/adventure|point-and-click|metroidvania/i, "Aventura"],
   [/action|hack and slash|stealth|survival(?! horror)/i, "Acción"], [/arcade|pinball/i, "Arcade"],
 ];
@@ -21,7 +21,7 @@ const MUSIC_RULES: Rules = [
   [/country|americana|bluegrass/i, "Country"], [/classical|baroque|opera|orchestral|romantic era/i, "Clásica"], [/rock|grunge|shoegaze|new wave|britpop/i, "Rock"], [/folk|singer-songwriter/i, "Folk"], [/pop/i, "Pop"],
 ];
 
-const rank = (rules: Rules, names: string[]) => rules.filter(([pattern]) => names.some((name) => pattern.test(name))).map(([, genre]) => genre);
+const rank = (rules: Rules, names: string[]) => [...new Set(rules.filter(([pattern]) => names.some((name) => pattern.test(name))).map(([, genre]) => genre))];
 
 export function gameGenres(names: string[]): string[] {
   const found = rank(WORK_RULES, names);

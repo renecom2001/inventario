@@ -7,11 +7,12 @@ import type { ItemRow } from "../src/lib/repo";
 const item = (data: Partial<ItemRow>) => ({ genres: [], artists: [], grouping: null, series_name: null, series_year: null, copies: 1, ...data }) as ItemRow;
 
 it("reduce los géneros de las fuentes a separadores en español", () => {
-  expect(gameGenres(["survival horror", "third-person shooter"])).toEqual(["Terror", "Disparos"]);
-  expect(gameGenres(["Adventure", "Shooter", "Action", "Horror"])).toEqual(["Terror", "Disparos"]);
+  expect(gameGenres(["survival horror", "third-person shooter"])).toEqual(["Terror", "Acción"]);
+  expect(gameGenres(["Adventure", "Shooter", "Action", "Horror"])).toEqual(["Terror", "Acción"]);
   expect(gameGenres(["association football video game", "sports simulation video game"])).toEqual(["Deportes"]);
   expect(gameGenres(["action-adventure game"])).toEqual(["Aventura", "Acción"]);
   expect(gameGenres(["Role-playing (RPG)", "Hack and slash/Beat 'em up"])).toEqual(["Peleas", "Rol"]);
+  expect(gameGenres(["first-person shooter", "action game"])).toEqual(["Acción"]);
   expect(gameGenres(["algo raro"])).toEqual([]);
   expect(filmGenres(["superhero film", "action film", "drama film"])).toEqual(["Superhéroes", "Acción"]);
   expect(musicGenres(["alternative rock", "electronic", "rock", "house"])).toEqual(["Rock", "Electrónica"]);
