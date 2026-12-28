@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parseBarcode } from "../src/lib/barcode";
 import { fetchSeriesIssues, lookupComic } from "../src/lib/lookup/metron";
-import { guessConsole } from "../src/lib/consoles";
+import { gameTitle, guessConsole } from "../src/lib/consoles";
 import { guessType, lookupProduct, lookupVinyl } from "../src/lib/lookup/products";
 
 const calls: { url: string; auth: string | null }[] = [];
@@ -71,4 +71,13 @@ it("UPCitemdb: propone el tipo y descarta imágenes sin https", async () => {
   expect(guessConsole("God of War PS2 Greatest Hits")).toBe("PlayStation 2");
   expect(guessConsole("Zelda Wii U")).toBe("Wii U");
   expect(guessType("Agua mineral", "Food")).toBeNull();
+});
+
+it("quita la consola del final sin dañar los nombres que la llevan", () => {
+  const cases: Record<string, string> = {
+    "EA SPORTS FC 27 - PlayStation 5": "EA SPORTS FC 27", "Crash Bandicoot (PS1)": "Crash Bandicoot", "Super Mario 64 Nintendo 64": "Super Mario 64",
+    "Halo Infinite - Xbox Series X|S, Xbox One": "Halo Infinite", "Zelda: Ocarina of Time for N64": "Zelda: Ocarina of Time",
+    "Mario Kart Wii": "Mario Kart Wii", "Mario Kart DS": "Mario Kart DS", "Nintendo Switch Sports": "Nintendo Switch Sports", "Wii Sports": "Wii Sports", "PlayStation 5": "PlayStation 5",
+  };
+  for (const [raw, clean] of Object.entries(cases)) expect(gameTitle(raw)).toBe(clean);
 });

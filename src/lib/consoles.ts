@@ -12,3 +12,15 @@ const CONSOLES: [RegExp, string][] = [
 export const guessConsole = (title: string): string | null => CONSOLES.find(([pattern]) => pattern.test(title))?.[1] ?? null;
 
 export const CONSOLE_NAMES = CONSOLES.map(([, name]) => name);
+
+const FULL_NAME = "(?:nintendo (?:switch 2|switch|64|3ds|ds|gamecube|wii u|wii)|(?:sony )?playstation [2-5]|(?:sony )?playstation|(?:microsoft )?xbox (?:series x ?(?:\\||\\/|and|&)? ?s|series [xs]|one|360))";
+const SHORT_NAME = `(?:${FULL_NAME}|ps[1-5]|xbox|switch 2|switch|wii u|wii|gamecube|n64|snes|nes|3ds|ds|psp|(?:ps )?vita|game ?boy(?: advance| colou?r)?|gba|gbc)`;
+const TAIL = "(?: (?:video ?)?games?)?";
+const PLATFORM_AT_END = new RegExp(`(?:\\s*[([]\\s*(?:for )?${SHORT_NAME}${TAIL}\\s*[)\\]]|\\s*[-–|,:]\\s*(?:for )?${SHORT_NAME}${TAIL}|\\s+for ${SHORT_NAME}${TAIL}|\\s+${FULL_NAME}${TAIL})\\s*$`, "i");
+
+/** Quita la consola que las tiendas ponen al final: "EA Sports FC 27 - PlayStation 5" queda en "EA Sports FC 27". */
+export function gameTitle(raw: string): string {
+  let title = raw.trim();
+  for (let i = 0; i < 3; i++) title = title.replace(PLATFORM_AT_END, "").trim() || title;
+  return title;
+}

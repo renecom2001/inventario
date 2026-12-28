@@ -2,9 +2,11 @@ import { parseBarcode, type Barcode } from "../barcode";
 import { findOwned } from "../repo";
 import type { Candidate, ItemType, LookupResult } from "../types";
 import { InputError } from "../validate";
-import { SourceUnavailable } from "./http";
+import { SourcePending, SourceUnavailable } from "./http";
 import { lookupComic } from "./metron";
-import { lookupGame, lookupGeneral, lookupProduct, lookupVinyl } from "./products";
+import { lookupGame, lookupGeneral, lookupProduct, lookupStores, lookupVinyl } from "./products";
+
+const STORES = "RetailerAPI";
 
 interface Source { name: string; run: () => Promise<Candidate[]> }
 
@@ -18,19 +20,21 @@ function sourcesFor(barcode: Barcode, type: ItemType | null): Source[] {
     { name: "UPCitemdb", run: () => lookupProduct(barcode, type) },
     { name: "ProductGuru", run: () => lookupGeneral(barcode, type) },
   ];
+  sources.push({ name: STORES, run: () => lookupStores(barcode, type) });
   if (type === "vinyl") sources.unshift({ name: "Discogs", run: () => lookupVinyl(barcode) });
   if (type === "videogame" || type === null) sources.unshift({ name: "ScanDex", run: () => lookupGame(barcode) });
   return sources;
 }
 
-export async function lookup(raw: string, type: ItemType | null): Promise<LookupResult> {
+/** `again` repite solo la fuente que quedó buscando, sin volver a gastar el cupo de las demás. */
+export async function lookup(raw: string, type: ItemType | null, again = false): Promise<LookupResult> {
   const barcode = parseBarcode(raw);
   if (!barcode) throw new InputError("Ese código no es válido. Revisa los dígitos.");
 
   const base = { barcode: barcode.code, owned: await findOwned(barcode.code), candidates: [] as Candidate[] };
   if (base.owned.length > 0) return { ...base, status: "found", message: null };
 
-  const sources = sourcesFor(barcode, type);
+  const sources = sourcesFor(barcode, type).filter((source) => !again || source.name === STORES);
   if (sources.length === 0) {
     return { ...base, status: "not_found", message: "No se leyeron los 5 dígitos pequeños junto al código. Sin ellos no se distingue el número: vuelve a escanear o escribe la serie." };
   }
@@ -42,6 +46,7 @@ export async function lookup(raw: string, type: ItemType | null): Promise<Lookup
       const candidates = await source.run();
       if (candidates.length > 0) return { ...base, candidates, status: "found", message: null };
     } catch (error) {
+      if (error instanceof SourcePending) return { ...base, status: "searching", message: "Las tiendas aún estaban buscando este código. Ábrelo de nuevo para completarlo." };
       if (!(error instanceof SourceUnavailable)) throw error;
       failures.push(`${source.name} ${error.message}`);
     }

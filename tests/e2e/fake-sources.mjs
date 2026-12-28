@@ -1,4 +1,5 @@
 // Se carga con --import en el servidor de prueba: responde como las fuentes externas, sin red.
+let storeCalls = 0;
 const realFetch = globalThis.fetch;
 const page = (results) => ({ results, next: null, previous: null, count: results.length });
 const series = { id: 5, name: "Phoenix Resurrection", volume: 1, year_began: 2017 };
@@ -19,6 +20,11 @@ function answer(url) {
     if (url.searchParams.get("action") === "query") return { query: { search: [{ title: "Q1" }] } };
     return { entities: Object.fromEntries(url.searchParams.get("ids").split("|").map((id) => [id, { id, labels: { en: { value: names[id] ?? "EA Sports FC 27" } }, claims: names[id] ? {} : claims }])) };
   }
+  if (url.hostname === "api.retailerapi.com") {
+    if (!url.pathname.endsWith("/014633385915")) return { status: 404, error: "not_found" };
+    // Como un código nuevo de verdad: la primera vez sigue buscando.
+    return storeCalls++ === 0 ? { status: 404, error: "scrape_pending" } : { title: "EA SPORTS FC 27 - PlayStation 5", upc: "014633385915" };
+  }
   if (url.hostname === "myproduct.guru") return { found: false };
   return null;
 }
@@ -26,5 +32,5 @@ function answer(url) {
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : (input.url ?? input));
   const body = answer(url);
-  return body ? Response.json(body) : realFetch(input, init);
+  return body ? Response.json(body, { status: body.status ?? 200 }) : realFetch(input, init);
 };

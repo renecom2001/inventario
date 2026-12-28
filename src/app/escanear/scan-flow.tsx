@@ -10,7 +10,7 @@ import { ITEM_TYPES, TYPE_INFO, type Candidate, type ItemType, type LookupResult
 
 type Step =
   | { name: "scan" }
-  | { name: "looking"; code: string }
+  | { name: "looking"; code: string; slow: boolean }
   | { name: "result"; result: LookupResult }
   | { name: "form"; start: Partial<Candidate>; code: string | null };
 
@@ -31,6 +31,11 @@ function blankFrom(code: string, type: ItemType | null): Partial<Candidate> {
   return { type: comic ? "comic" : type ?? "videogame", barcode: code, issueNumber: comic && addon ? addon.issue : null };
 }
 
+// RetailerAPI tarda de 30 a 60 segundos con un código nuevo y admite 5 consultas por minuto.
+const RETRY_MS = 15_000;
+const RETRIES = 5;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const lookupPath = (code: string, type: ItemType | null) => `/api/buscar?codigo=${code}${type ? `&tipo=${type}` : ""}`;
 
 export function ScanFlow({ known, initialType, initialCode, start }: Props) {
@@ -41,19 +46,30 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState<string | null>(null);
   const queue = useRef(Promise.resolve());
+  // Cambia al salir de una búsqueda: una respuesta tardía ya no mueve la pantalla.
+  const search = useRef(0);
 
   const look = useCallback(async (code: string, as: ItemType | null) => {
-    setStep({ name: "looking", code });
+    const current = ++search.current;
+    setStep({ name: "looking", code, slow: false });
     setSaved(null);
     setError(null);
     try {
-      const result = await request<LookupResult>(lookupPath(code, as));
+      let result = await request<LookupResult>(lookupPath(code, as));
+      for (let i = 0; i < RETRIES && result.status === "searching" && search.current === current; i++) {
+        setStep({ name: "looking", code, slow: true });
+        await pause(RETRY_MS);
+        if (search.current === current) result = await request<LookupResult>(`${lookupPath(code, as)}&otra`);
+      }
+      if (search.current !== current) return;
+      if (result.status === "searching") result = { ...result, message: "Las tiendas tardaron demasiado en responder. Completa los datos: se guardan con su código y la próxima vez la app lo reconoce." };
       const [only] = result.candidates;
       if (result.owned.length === 0 && result.candidates.length === 1 && only) setStep({ name: "form", start: only, code });
       else if (result.owned.length === 0 && result.candidates.length === 0 && blankFrom(code, as).type !== "comic") {
         setStep({ name: "form", start: { ...blankFrom(code, as), note: result.message }, code });
       } else setStep({ name: "result", result });
     } catch (caught) {
+      if (search.current !== current) return;
       setError(messageOf(caught));
       setStep({ name: "scan" });
     }
@@ -61,6 +77,7 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
 
   useEffect(() => {
     if (initialCode) void look(initialCode, initialType);
+    return () => { search.current++; };
   }, [initialCode, initialType, look]);
 
   /** En serie: agrega solo lo que se identificó sin dudas y deja lo demás en pendientes. */
@@ -118,7 +135,21 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
     return <ItemForm start={step.start} known={known} onSaved={(result) => finish(result, step.code)} onCancel={() => setStep({ name: "scan" })} />;
   }
 
-  if (step.name === "looking") return <p role="status">Buscando el código {step.code}…</p>;
+  if (step.name === "looking") {
+    const { code, slow } = step;
+    if (!slow) return <p role="status">Buscando el código {code}…</p>;
+    const leave = (next: Step) => { search.current++; setStep(next); };
+    return (
+      <section className="stack sheet">
+        <h2>Buscando en tiendas…</h2>
+        <p role="status">Es un código nuevo para la app. Puede tardar hasta un minuto, y los datos se llenan solos.</p>
+        <div className="row">
+          <button onClick={() => leave({ name: "form", start: blankFrom(code, type), code })}>Escribir los datos</button>
+          <button className="quiet" onClick={() => leave({ name: "scan" })}>Escanear otro</button>
+        </div>
+      </section>
+    );
+  }
 
   if (step.name === "result") {
     const { owned, candidates, message, barcode } = step.result;

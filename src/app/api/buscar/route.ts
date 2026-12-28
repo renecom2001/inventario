@@ -6,5 +6,5 @@ export const GET = (request: Request) =>
   handle(async () => {
     const params = new URL(request.url).searchParams;
     const type = params.get("tipo");
-    return lookup(params.get("codigo") ?? "", isItemType(type) ? type : null);
+    return lookup(params.get("codigo") ?? "", isItemType(type) ? type : null, params.has("otra"));
   });

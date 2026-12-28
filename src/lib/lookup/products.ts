@@ -1,7 +1,7 @@
 import type { Barcode } from "../barcode";
-import { guessConsole } from "../consoles";
+import { gameTitle, guessConsole } from "../consoles";
 import type { Candidate, ItemType } from "../types";
-import { getJson, SourceUnavailable } from "./http";
+import { getJson, SourcePending, SourceUnavailable } from "./http";
 
 interface DiscogsRelease { id: number; title: string; year?: string; format?: string[]; catno?: string; uri?: string }
 
@@ -56,7 +56,7 @@ export async function lookupProduct(barcode: Barcode, type: ItemType | null): Pr
     const grouping = itemType === "videogame" ? guessConsole(item.title) : (item.brand || null);
     const unsure = type === null || (itemType === "videogame" && !grouping);
     return {
-      ...blank(barcode), type: itemType, title: item.title, grouping,
+      ...blank(barcode), type: itemType, title: itemType === "videogame" ? gameTitle(item.title) : item.title, grouping,
       imageUrl: item.images?.find((url) => url.startsWith("https://")) ?? null,
       source: "upcitemdb" as const,
       note: unsure ? REVIEW : null,
@@ -88,10 +88,41 @@ export async function lookupGeneral(barcode: Barcode, type: ItemType | null): Pr
   if (!data?.name || data.found === false) return [];
   const itemType = type ?? guessType(data.name, data.category_name ?? "");
   return [{
-    ...blank(barcode), type: itemType, title: data.name,
+    ...blank(barcode), type: itemType, title: itemType === "videogame" ? gameTitle(data.name) : data.name,
     grouping: itemType === "videogame" ? guessConsole(data.name) : (data.brand || null),
     source: "productguru", sourceUrl: data.web_url?.startsWith("https://myproduct.guru/") ? data.web_url : "https://myproduct.guru",
     note: REVIEW,
+  }];
+}
+
+interface StoreProduct { title?: string; brand?: string; upc?: string; ean?: string; gtin?: string; categories?: string[] }
+
+const sameCode = (a: string, b: string) => a.replace(/^0+/, "") === b.replace(/^0+/, "");
+
+/**
+ * RetailerAPI busca en tiendas de Estados Unidos, así que conoce los lanzamientos recientes.
+ * Va al final porque su plan gratuito da 1,000 consultas al mes.
+ */
+export async function lookupStores(barcode: Barcode, type: ItemType | null): Promise<Candidate[]> {
+  const key = process.env.RETAILERAPI_KEY;
+  if (!key) throw new SourceUnavailable("no tiene clave configurada");
+  const data = (await getJson(
+    `https://api.retailerapi.com/v1/products/${barcode.main}?identifier_match=confirmed`,
+    { Authorization: `Bearer ${key}` },
+    (status, body) => {
+      if (body.includes("scrape_pending")) throw new SourcePending();
+      if (status === 403 && /quota/i.test(body)) throw new SourceUnavailable("llegó a su límite de consultas del mes");
+      if (/retailer_unavailable/.test(body)) throw new SourceUnavailable("no respondió");
+    },
+  )) as StoreProduct | null;
+  if (!data?.title) return [];
+  // Un número de 12 dígitos también puede ser un identificador interno de Walmart: se exige que el código coincida.
+  if (![data.upc, data.ean, data.gtin].some((code) => code && sameCode(String(code), barcode.main))) return [];
+  const itemType = type ?? guessType(data.title, (data.categories ?? []).join(" "));
+  const grouping = itemType === "videogame" ? guessConsole(`${data.title} ${(data.categories ?? []).join(" ")}`) : (data.brand || null);
+  return [{
+    ...blank(barcode), type: itemType, title: itemType === "videogame" ? gameTitle(data.title) : data.title, grouping,
+    source: "retailerapi", note: type === null || !grouping ? REVIEW : null,
   }];
 }
 

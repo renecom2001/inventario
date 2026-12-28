@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const video = `${shots}/comic.y4m`;
 writeBarcodeVideo(video, "759606095582", "00111");
 
-const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
+const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", RETAILERAPI_KEY: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
 execFileSync("node", ["scripts/migrate.mjs"], { env: { ...process.env, DATABASE_URL: url } });
 const db = new pg.Client({ connectionString: url });
 await db.connect();
@@ -120,7 +120,7 @@ try {
     await page2.getByRole("button", { name: "Buscar", exact: true }).click();
   };
   await type2("045496870010");
-  await page2.getByText("Super Mario 64 Nintendo 64 agregado").waitFor();
+  await page2.getByText("Super Mario 64 agregado").waitFor();
   await type2("045496870010");
   await page2.getByText("Ya tenías Super Mario 64").waitFor();
   await type2("5702016617245");
@@ -157,6 +157,17 @@ try {
   await type2("5035228125216");
   await page2.getByRole("heading", { name: "Ya tienes EA Sports FC 27" }).waitFor();
 
+  // Un lanzamiento reciente: basta escanear, aunque las tiendas tarden
+  await page2.goto(`${base}/escanear?tipo=videogame`);
+  await type2("014633385915");
+  await page2.getByRole("heading", { name: "Buscando en tiendas" }).waitFor();
+  await page2.screenshot({ path: `${shots}/10-tiendas.png`, fullPage: true });
+  await page2.getByText("Agregar al inventario").waitFor({ timeout: 20_000 });
+  assert.equal(await page2.getByLabel("Nombre").inputValue(), "EA SPORTS FC 27");
+  assert.equal(await page2.getByLabel("Consola", { exact: true }).inputValue(), "PlayStation 5");
+  await page2.getByText("Agregar al inventario").click();
+  await page2.getByText("ya está en tu inventario").waitFor();
+
   // Borrar el último ejemplar devuelve el número a los faltantes
   await page.goto(`${base}/serie/1`);
   await page.getByRole("link", { name: /Número 3, lo tienes/ }).click();
@@ -165,7 +176,7 @@ try {
   await page.getByText("Tienes 1 de 3. Te faltan 2.").waitFor();
 
   await page.goto(base);
-  await page.getByRole("heading", { name: "4 artículos en tu colección" }).waitFor();
+  await page.getByRole("heading", { name: "5 artículos en tu colección" }).waitFor();
   await shot("6-inicio");
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot("7-escritorio");

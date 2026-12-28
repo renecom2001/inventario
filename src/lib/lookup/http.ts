@@ -1,9 +1,14 @@
 export class SourceUnavailable extends Error {}
+/** La fuente empezó a buscar el código y lo tendrá en cerca de un minuto. */
+export class SourcePending extends Error {}
 
 const TIMEOUT_MS = 8000;
 
-/** GET de JSON. Cualquier fallo de la fuente es SourceUnavailable; un 404 es null. */
-export async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+/**
+ * GET de JSON. Cualquier fallo de la fuente es SourceUnavailable; un 404 es null.
+ * `onError` recibe antes el código y el texto de una respuesta fallida, por si la fuente les da otro sentido.
+ */
+export async function getJson(url: string, headers: Record<string, string> = {}, onError?: (status: number, body: string) => void): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -14,6 +19,7 @@ export async function getJson(url: string, headers: Record<string, string> = {})
   } catch {
     throw new SourceUnavailable("no respondió");
   }
+  if (!response.ok && onError) onError(response.status, await response.text().catch(() => ""));
   if (response.status === 404) return null;
   if (response.status === 429) throw new SourceUnavailable("llegó a su límite de consultas; intenta más tarde");
   if (response.status === 401 || response.status === 403) throw new SourceUnavailable("rechazó la clave de acceso");

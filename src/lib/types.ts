@@ -29,7 +29,7 @@ export interface Candidate {
   year: number | null;
   barcode: string | null;
   imageUrl: string | null;
-  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru" | "wikidata";
+  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru" | "wikidata" | "retailerapi";
   sourceUrl: string | null;
   variant: string;
   /** Aviso para la persona, por ejemplo cuando la portada exacta no está confirmada. */
@@ -53,7 +53,10 @@ export interface LookupResult {
   barcode: string;
   owned: OwnedMatch[];
   candidates: Candidate[];
-  /** "unavailable" significa que la fuente no respondió, no que el artículo no exista. */
-  status: "found" | "not_found" | "unavailable";
+  /**
+   * "unavailable" significa que la fuente no respondió, no que el artículo no exista.
+   * "searching" significa que una fuente lo está buscando y conviene preguntar de nuevo en unos segundos.
+   */
+  status: "searching" | "found" | "not_found" | "unavailable";
   message: string | null;
 }

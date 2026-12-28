@@ -18,6 +18,7 @@ Esta etapa no incluye precios de mercado.
    | `METRON_TOKEN` | Opcional. Identifica cómics y trae la lista de números de cada serie |
    | `DISCOGS_TOKEN` | Opcional. Identifica vinilos |
    | `SCANDEX_TOKEN` | Opcional, recomendada. Identifica videojuegos |
+   | `RETAILERAPI_KEY` | Opcional, recomendada. Identifica lanzamientos recientes y otros productos |
 
 4. Aplica los cambios. Las tablas se crean solas en cada arranque.
 5. En **Settings**, sección **Networking**, usa **Generate Domain**. Abre esa dirección en el celular y agrégala a la pantalla de inicio.
@@ -30,6 +31,8 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 - **Discogs:** con tu cuenta, genera un token personal en [discogs.com/settings/developers](https://www.discogs.com/settings/developers).
 - **ScanDex (videojuegos):** crea una cuenta en [scandex.gamery.app](https://scandex.gamery.app/account) y copia tu clave personal. Es gratuita por ahora.
 - **LEGO, Blu-ray, coleccionables y juegos que ScanDex no conoce** usan UPCitemdb y después ProductGuru, sin clave. UPCitemdb cuenta 100 consultas al día por dirección IP, y la de Railway puede estar compartida con otras apps, así que su cupo puede aparecer agotado.
+
+- **RetailerAPI:** crea una cuenta gratuita en [app.retailerapi.com](https://app.retailerapi.com/signup) y genera una clave en **API Keys**. Se consulta al final y su plan gratuito da 1,000 consultas al mes. Con un código nuevo puede tardar hasta un minuto.
 
 Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 

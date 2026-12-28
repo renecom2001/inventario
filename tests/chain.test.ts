@@ -8,6 +8,7 @@ let hosts: string[];
 beforeEach(() => {
   hosts = [];
   process.env.SCANDEX_TOKEN = "clave";
+  process.env.RETAILERAPI_KEY = "tiendas";
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const { host } = new URL(url);
     hosts.push(host);
@@ -51,4 +52,25 @@ it("un cómic no gasta consultas en fuentes de productos", async () => {
   replies = {};
   await lookup("75960609558200111", null);
   expect(new Set(hosts)).toEqual(new Set(["metron.cloud"]));
+});
+
+const FC27 = "014633385915";
+const stores = (body: unknown, status = 200) => ({ ...limited, "api.retailerapi.com": { status, body } });
+
+it("un lanzamiento reciente llega de las tiendas con nombre y consola limpios", async () => {
+  replies = stores({ title: "EA SPORTS FC 27 - PlayStation 5", brand: "Electronic Arts", upc: FC27, categories: ["Video Games"] });
+  expect(await lookup(FC27, "videogame")).toMatchObject({ status: "found", candidates: [{ title: "EA SPORTS FC 27", grouping: "PlayStation 5", barcode: FC27, source: "retailerapi", note: null }] });
+});
+
+it("descarta un producto de tienda con otro código", async () => {
+  replies = stores({ title: "Olla", upc: "012345678905" });
+  expect((await lookup(FC27, "videogame")).candidates).toEqual([]);
+});
+
+it("si las tiendas siguen buscando, se repite solo esa consulta", async () => {
+  replies = stores({ error: { code: "scrape_pending" } }, 404);
+  expect(await lookup(FC27, "videogame")).toMatchObject({ status: "searching", candidates: [] });
+  hosts = [];
+  await lookup(FC27, "videogame", true);
+  expect(hosts).toEqual(["api.retailerapi.com"]);
 });
