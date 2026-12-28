@@ -53,7 +53,7 @@ export async function lookup(raw: string, type: ItemType | null, again = false):
       failures.push(`${source.name} ${error.message}`);
     }
   }
-  if (failures.length > 0) console.warn(`Búsqueda de ${barcode.code}: ${failures.join(". ")}`);
+  console.warn(`[fuentes] Código ${barcode.code} sin resultado. ${base.trace.map(({ source, answer }) => `${source}: ${answer}`).join(". ")}`);
 
   if (sources[0]!.name === "Metron") {
     const reason = failures[0] ?? "Metron no tiene este código";

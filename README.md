@@ -42,6 +42,10 @@ Cada artículo muestra tu foto si le pusiste una, si no la portada que encuentre
 
 Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 
+### Comprobar la conexión
+
+Cada vez que la app arranca consulta una vez cada fuente y escribe el resultado en los logs del despliegue, en líneas que empiezan con `[fuentes]`. Nunca escribe las claves. Gasta una consulta de cada cupo por arranque.
+
 ## Desarrollo
 
 Necesita Node 22 y PostgreSQL.
