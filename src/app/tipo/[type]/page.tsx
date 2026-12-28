@@ -57,7 +57,7 @@ export default async function TypePage({ params, searchParams }: Props) {
         <header className="head">
           {query
             ? <Link href={typeHref(type, chosen)} className="back">Quitar búsqueda</Link>
-            : <Link href={path.length > 0 ? typeHref(type, previous) : "/"} className="back">Volver a{path.length > 0 && " "}{path.length > 1 ? path.at(-2) : path.length === 1 ? info.many : "l inventario"}</Link>}
+            : <Link href={path.length > 0 ? typeHref(type, previous) : "/"} className="back">{path.length === 0 ? "Volver al inventario" : `Volver a ${path.at(-2) ?? info.many}`}</Link>}
           <h1>{path.at(-1) ?? info.many}</h1>
           {path.length > 0 && <p className="lead">{[info.many, ...path.slice(0, -1)].join(", ")}: {total} {total === 1 ? "artículo" : "artículos"}</p>}
           {(items.length > 0 || query) && <SearchBox query={query} keep={chosen} label={`Buscar en ${path.at(-1) ?? info.many}`} placeholder={`Buscar en ${path.at(-1) ?? info.many}`} />}
