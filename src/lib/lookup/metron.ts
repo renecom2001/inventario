@@ -1,4 +1,5 @@
 import type { Barcode } from "../barcode";
+import { normalizeIssue } from "../issues";
 import type { Candidate } from "../types";
 import { getJson, SourceUnavailable } from "./http";
 
@@ -72,17 +73,31 @@ export async function searchSeries(name: string): Promise<SeriesOption[]> {
   }));
 }
 
-export async function fetchSeriesIssues(metronId: number): Promise<{ number: string; coverDate: string | null }[]> {
-  const issues: { number: string; coverDate: string | null }[] = [];
+/** Recorre las páginas de la lista de números de una serie. */
+async function* issuePages(metronId: number): AsyncGenerator<MetronIssue[]> {
   let url: string | null = `${BASE}/series/${metronId}/issue_list/`;
   for (let page = 0; url; page++) {
     // Una lista a medias marcaría como completas tiradas que no lo están.
     if (page === MAX_PAGES) throw new SourceUnavailable("tiene demasiados números en esta serie para traerlos de una vez");
     const current: Page<MetronIssue> = await get<MetronIssue>(url);
-    issues.push(...current.results.map((issue) => ({ number: issue.number, coverDate: issue.cover_date || null })));
+    yield current.results;
     // La clave viaja en cada petición: solo se siguen enlaces del propio Metron.
     if (current.next && !current.next.startsWith(`${BASE}/`)) throw new SourceUnavailable("envió un enlace inesperado");
     url = current.next;
   }
+}
+
+export async function fetchSeriesIssues(metronId: number): Promise<{ number: string; coverDate: string | null }[]> {
+  const issues: { number: string; coverDate: string | null }[] = [];
+  for await (const page of issuePages(metronId)) issues.push(...page.map((issue) => ({ number: issue.number, coverDate: issue.cover_date || null })));
   return issues;
+}
+
+/** Portada principal de un número. */
+export async function fetchIssueImage(metronId: number, number: string): Promise<string | null> {
+  for await (const page of issuePages(metronId)) {
+    const found = page.find((issue) => normalizeIssue(issue.number) === number);
+    if (found) return found.image;
+  }
+  return null;
 }

@@ -15,11 +15,12 @@ export async function requireSession(): Promise<void> {
   if (!(await signedIn())) redirect("/entrar");
 }
 
-/** Para rutas de API: revisa la sesión y convierte los errores en respuestas legibles. */
-export async function handle(work: () => Promise<unknown>): Promise<NextResponse> {
+/** Para rutas de API: revisa la sesión y convierte los errores en respuestas legibles. `work` puede devolver su propia Response. */
+export async function handle(work: () => Promise<unknown>): Promise<Response> {
   if (!(await signedIn())) return fail("Tu sesión terminó. Vuelve a entrar.", 401);
   try {
-    return NextResponse.json((await work()) ?? { ok: true });
+    const result = await work();
+    return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
   } catch (error) {
     if (error instanceof InputError || error instanceof SyntaxError) {
       return fail(error instanceof InputError ? error.message : "Datos no válidos.", 400);

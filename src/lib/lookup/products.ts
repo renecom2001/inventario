@@ -95,7 +95,7 @@ export async function lookupGeneral(barcode: Barcode, type: ItemType | null): Pr
   }];
 }
 
-interface StoreProduct { title?: string; brand?: string; upc?: string; ean?: string; gtin?: string; categories?: string[] }
+interface StoreProduct { title?: string; image_url?: string; brand?: string; upc?: string; ean?: string; gtin?: string; categories?: string[] }
 
 const sameCode = (a: string, b: string) => a.replace(/^0+/, "") === b.replace(/^0+/, "");
 
@@ -122,6 +122,7 @@ export async function lookupStores(barcode: Barcode, type: ItemType | null): Pro
   const grouping = itemType === "videogame" ? guessConsole(`${data.title} ${(data.categories ?? []).join(" ")}`) : (data.brand || null);
   return [{
     ...blank(barcode), type: itemType, title: itemType === "videogame" ? gameTitle(data.title) : data.title, grouping,
+    imageUrl: data.image_url?.startsWith("https://") ? data.image_url : null,
     source: "retailerapi", note: type === null || !grouping ? REVIEW : null,
   }];
 }

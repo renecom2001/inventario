@@ -5,9 +5,15 @@ import { CollectionObject } from "@/components/object";
 import { requireSession } from "@/lib/api";
 import { getItem } from "@/lib/repo";
 import { TYPE_INFO } from "@/lib/types";
+import { PhotoTools } from "./photo-tools";
 import { AddCopy, DeleteCopy } from "./copies";
 
 const SOURCES: Record<string, string> = { metron: "Datos de Metron", discogs: "Data provided by Discogs.", productguru: "Data: ProductGuru", wikidata: "Ficha en Wikidata" };
+
+const COVER_SOURCES = [
+  { host: "https://images.igdb.com/", text: "Portada de IGDB", href: "https://www.igdb.com" },
+  { host: "https://coverartarchive.org/", text: "Portada de Cover Art Archive", href: "https://coverartarchive.org" },
+];
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
@@ -16,6 +22,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   if (!found) notFound();
   const { item, copies } = found;
   const info = TYPE_INFO[item.type];
+  const coverSource = COVER_SOURCES.find(({ host }) => item.image_url?.startsWith(host));
   const facts: [string, string | number | null][] = [[info.grouping, item.grouping], ["Variante o edición", item.variant], ["Año", item.year], ["Código de barras", item.barcode]];
 
   return (
@@ -23,12 +30,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <main className="page">
         <Link href={item.series_id ? `/serie/${item.series_id}` : `/tipo/${item.type}`} className="back">{item.series_id ? "Ver la tirada" : `Volver a ${info.many}`}</Link>
         <header className="feature">
-          <div className="stage"><CollectionObject item={item} /></div>
+          <div className="stage">
+            {item.own_photo ? <img className="stage-photo" src={item.image_url!} alt={`Tu foto de ${item.title}`} /> : <CollectionObject item={item} />}
+          </div>
           <div className="stack">
           <h1>{item.title}</h1>
           <dl className="facts">
             {facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt className="muted">{label}</dt><dd>{value}</dd></div>)}
           </dl>
+          <PhotoTools id={item.id} own={item.own_photo} />
+          {coverSource && <p className="small"><a href={coverSource.href} target="_blank" rel="noopener">{coverSource.text}</a></p>}
           {item.source_url && SOURCES[item.source] && <p className="small"><a href={item.source_url} target="_blank" rel="noopener">{SOURCES[item.source]}</a></p>}
           </div>
         </header>

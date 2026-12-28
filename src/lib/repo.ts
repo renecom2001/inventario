@@ -11,7 +11,9 @@ export interface ItemRow {
   grouping: string | null;
   year: number | null;
   barcode: string | null;
+  /** La foto propia si existe; si no, la portada que dio una fuente. */
   image_url: string | null;
+  own_photo: boolean;
   source: string;
   source_url: string | null;
   series_id: number | null;
@@ -47,8 +49,10 @@ export interface SeriesRow {
 }
 
 const ITEM_SELECT = `
-  SELECT i.*, count(c.id) AS copies, max(c.grade) AS best_grade
-  FROM items i JOIN copies c ON c.item_id = i.id`;
+  SELECT i.*, count(c.id) AS copies, max(c.grade) AS best_grade,
+    p.updated_at IS NOT NULL AS own_photo,
+    coalesce('/api/articulos/' || i.id || '/foto?v=' || floor(extract(epoch FROM p.updated_at) * 1000), i.image_url) AS image_url
+  FROM items i JOIN copies c ON c.item_id = i.id LEFT JOIN photos p ON p.item_id = i.id`;
 
 async function findOrCreateSeries(client: pg.PoolClient, item: NewItem): Promise<number> {
   const series = item.series!;
@@ -189,13 +193,13 @@ export async function listItems(filter: { type?: ItemType; query?: string; limit
     `${ITEM_SELECT}
      WHERE ($1::text IS NULL OR i.type = $1)
        AND ($2::text IS NULL OR i.title ILIKE $2 OR i.grouping ILIKE $2 OR i.barcode LIKE $2 OR c.cert_number LIKE $2)
-     GROUP BY i.id ORDER BY max(c.created_at) DESC, i.id DESC LIMIT $3`,
+     GROUP BY i.id, p.item_id ORDER BY max(c.created_at) DESC, i.id DESC LIMIT $3`,
     [filter.type ?? null, pattern, filter.limit ?? 500],
   );
 }
 
 export async function getItem(id: number): Promise<{ item: ItemRow; copies: CopyRow[] } | null> {
-  const [item] = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.id = $1 GROUP BY i.id`, [id]);
+  const [item] = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.id = $1 GROUP BY i.id, p.item_id`, [id]);
   if (!item) return null;
   return { item, copies: await rows<CopyRow>("SELECT * FROM copies WHERE item_id = $1 ORDER BY created_at, id", [id]) };
 }
@@ -224,7 +228,7 @@ export async function getSeries(id: number): Promise<(SeriesWithRun & { items: I
   const [series] = await rows<SeriesRow>("SELECT * FROM series WHERE id = $1", [id]);
   if (!series) return null;
   const catalog = await rows<{ number: string }>("SELECT number FROM series_issues WHERE series_id = $1", [id]);
-  const items = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.series_id = $1 GROUP BY i.id ORDER BY i.id`, [id]);
+  const items = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.series_id = $1 GROUP BY i.id, p.item_id ORDER BY i.id`, [id]);
   return { series, items, run: runFor(series, catalog.map((c) => c.number), items.map((i) => i.issue_number!)) };
 }
 

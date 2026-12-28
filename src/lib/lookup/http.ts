@@ -5,14 +5,21 @@ export class SourcePending extends Error {}
 const TIMEOUT_MS = 8000;
 
 /**
- * GET de JSON. Cualquier fallo de la fuente es SourceUnavailable; un 404 es null.
+ * Lee JSON. Cualquier fallo de la fuente es SourceUnavailable; un 404 es null.
  * `onError` recibe antes el código y el texto de una respuesta fallida, por si la fuente les da otro sentido.
  */
-export async function getJson(url: string, headers: Record<string, string> = {}, onError?: (status: number, body: string) => void): Promise<unknown> {
+export const getJson = (url: string, headers: Record<string, string> = {}, onError?: (status: number, body: string) => void) =>
+  fetchJson(url, { headers }, onError);
+
+export const postJson = (url: string, body: string | URLSearchParams, headers: Record<string, string> = {}) =>
+  fetchJson(url, { method: "POST", body, headers });
+
+async function fetchJson(url: string, init: { method?: string; body?: string | URLSearchParams; headers: Record<string, string> }, onError?: (status: number, body: string) => void): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Accept: "application/json", "User-Agent": "Scaneo/0.1", ...headers },
+      ...init,
+      headers: { Accept: "application/json", "User-Agent": "Scaneo/0.1", ...init.headers },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });

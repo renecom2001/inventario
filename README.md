@@ -34,6 +34,12 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 
 - **RetailerAPI:** crea una cuenta gratuita en [app.retailerapi.com](https://app.retailerapi.com/signup) y genera una clave en **API Keys**. Se consulta al final y su plan gratuito da 1,000 consultas al mes. Con un código nuevo puede tardar hasta un minuto.
 
+- **IGDB (portadas de videojuegos):** es opcional y gratuita para uso no comercial. En [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps), con la verificación en dos pasos activada en tu cuenta de Twitch, registra una aplicación de tipo **Confidential** y copia su **Client ID** y un **Client Secret** en `TWITCH_CLIENT_ID` y `TWITCH_CLIENT_SECRET`.
+
+### Fotos y portadas
+
+Cada artículo muestra tu foto si le pusiste una, si no la portada que encuentre la app y, si tampoco hay, una dibujada. Las fotos se guardan reducidas en PostgreSQL. Las portadas se buscan solas, de a pocas, al agregar un artículo y al abrir el inicio: IGDB para juegos, Metron para cómics, Cover Art Archive para vinilos (sin clave) y RetailerAPI para lo demás.
+
 Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 
 ## Desarrollo

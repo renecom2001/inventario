@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fillCovers } from "../src/lib/lookup/covers";
+import { readPhoto, savePhoto } from "../src/lib/photos";
 import { pool } from "../src/lib/db";
 import * as repo from "../src/lib/repo";
 import { parseNewItem } from "../src/lib/validate";
@@ -86,5 +88,36 @@ describe.skipIf(!url)("repo", () => {
     expect(await repo.listItems({ query: "%" })).toHaveLength(1);
     expect(await repo.listItems({ query: "nintendo" })).toHaveLength(1);
     expect(await repo.countsByType()).toEqual({ videogame: 1, comic: 1 });
+  });
+
+  it("la foto propia sustituye a la portada, y se borra con el artículo", async () => {
+    const { itemId } = await repo.addItem(comic("1", { imageUrl: "https://static.metron.cloud/a.jpg" }));
+    expect((await repo.getItem(itemId))!.item).toMatchObject({ own_photo: false, image_url: "https://static.metron.cloud/a.jpg" });
+    await expect(savePhoto(itemId, Buffer.from("<svg onload=x>"))).rejects.toThrow("no es una foto");
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]);
+    await savePhoto(itemId, jpeg);
+    expect((await repo.listItems({}))[0]).toMatchObject({ own_photo: true, copies: 1, image_url: expect.stringContaining(`/api/articulos/${itemId}/foto?v=`) });
+    expect(await readPhoto(itemId)).toEqual(jpeg);
+    await repo.deleteCopy((await repo.getItem(itemId))!.copies[0]!.id);
+    expect(await readPhoto(itemId)).toBeNull();
+  });
+
+  it("vuelve a buscar portadas solo al pasar el plazo o al agregar una fuente", async () => {
+    for (const key of ["TWITCH_CLIENT_ID", "TWITCH_CLIENT_SECRET", "RETAILERAPI_KEY", "METRON_TOKEN"]) vi.stubEnv(key, "");
+    const search = vi.fn(async (url: string) => Response.json(url.includes("id.twitch.tv") ? { access_token: "t" } : [{ name: "Halo 3", cover: { image_id: "co1" }, platforms: [{ name: "Xbox 360" }] }]));
+    vi.stubGlobal("fetch", search);
+    const { itemId } = await repo.addItem(parseNewItem({ clientId: randomUUID(), type: "videogame", title: "Halo 3", grouping: "Xbox 360", copy: { condition: "Completo" } }));
+    await fillCovers();
+    await fillCovers();
+    expect(search).not.toHaveBeenCalled();
+    vi.stubEnv("TWITCH_CLIENT_ID", "x");
+    vi.stubEnv("TWITCH_CLIENT_SECRET", "x");
+    await fillCovers();
+    expect((await repo.getItem(itemId))!.item.image_url).toContain("co1.jpg");
+    search.mockClear();
+    await fillCovers();
+    expect(search).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 });
