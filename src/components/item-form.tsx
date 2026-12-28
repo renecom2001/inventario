@@ -1,15 +1,14 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import type { SeriesOption } from "@/lib/lookup/metron";
 import { CONSOLE_NAMES } from "@/lib/consoles";
-import { ITEM_TYPES, TYPE_INFO, type Candidate, type GameOption, type ItemType } from "@/lib/types";
+import { ITEM_TYPES, TYPE_INFO, type Candidate, type GameOption, type ItemType, type SeriesOption } from "@/lib/types";
 import { CopyFields, readCopy } from "./copy-fields";
 import { shrinkPhoto, uploadPhoto } from "./photo";
 import { PhotoInput } from "./photo-input";
 import { messageOf, request } from "./request";
 
-export interface KnownSeries { name: string; yearBegan: number | null; metronId: number | null }
+export interface KnownSeries { name: string; yearBegan: number | null; metronId: number | null; gcdId: number | null }
 export interface Saved { itemId: number; seriesId: number | null; title: string; photoError?: string }
 
 interface Props {
@@ -25,7 +24,7 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
   const [grouping, setGrouping] = useState(start.grouping ?? "");
   const [games, setGames] = useState<GameOption[] | null>(null);
   const [game, setGame] = useState<GameOption | null>(null);
-  const [series, setSeries] = useState({ name: start.series?.name ?? "", yearBegan: start.series?.yearBegan ?? null, volume: start.series?.volume ?? null, metronId: start.series?.metronId ?? null });
+  const [series, setSeries] = useState({ name: start.series?.name ?? "", yearBegan: start.series?.yearBegan ?? null, volume: start.series?.volume ?? null, metronId: start.series?.metronId ?? null, gcdId: start.series?.gcdId ?? null });
   const [options, setOptions] = useState<SeriesOption[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,8 +34,9 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
   const alert = useRef<HTMLParagraphElement>(null);
   const info = TYPE_INFO[type];
 
+  const identified = series.metronId !== null || series.gcdId !== null;
   const typed = series.name.trim().toLowerCase();
-  const suggestions = typed.length > 1 && series.metronId === null
+  const suggestions = typed.length > 1 && !identified
     ? known.filter((s) => s.name.toLowerCase().includes(typed) && !(s.name.toLowerCase() === typed && s.yearBegan === series.yearBegan)).slice(0, 4)
     : [];
 
@@ -129,33 +129,33 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
         <>
           <label>Serie
             <input value={series.name} required maxLength={300} autoComplete="off" placeholder="Batman, Amazing Spider-Man…"
-              onChange={(e) => { setSeries({ ...series, name: e.target.value, metronId: null }); setOptions(null); }} />
+              onChange={(e) => { setSeries({ ...series, name: e.target.value, metronId: null, gcdId: null }); setOptions(null); }} />
           </label>
           {suggestions.length > 0 && (
             <div className="options" aria-label="Series que ya tienes">
               {suggestions.map((s) => (
-                <button type="button" key={`${s.name}-${s.yearBegan}-${s.metronId}`} onClick={() => setSeries({ ...s, volume: null })}>
+                <button type="button" key={`${s.name}-${s.yearBegan}-${s.metronId}-${s.gcdId}`} onClick={() => setSeries({ ...s, volume: null })}>
                   {s.name}{s.yearBegan ? ` (${s.yearBegan})` : ""}, ya la tienes
                 </button>
               ))}
             </div>
           )}
-          {series.metronId === null && series.name.trim().length > 1 && (
+          {!identified && series.name.trim().length > 1 && (
             <button type="button" onClick={searchSeries} disabled={busy}>Buscar serie en el catálogo</button>
           )}
           {options && (options.length === 0
             ? <p className="muted">El catálogo no tiene una serie con ese nombre. Puedes guardarla como la escribiste.</p>
             : <div className="options">
                 {options.map((o) => (
-                  <button type="button" key={o.metronId} onClick={() => { setSeries(o); setOptions(null); }}>
-                    {o.name} ({o.yearBegan}), volumen {o.volume}, {o.issueCount} números
+                  <button type="button" key={`${o.metronId}-${o.gcdId}`} onClick={() => { setSeries(o); if (o.publisher) setGrouping(o.publisher); setOptions(null); }}>
+                    {o.name}{o.yearBegan ? ` (${o.yearBegan})` : ""}{o.volume ? `, volumen ${o.volume}` : ""}{o.publisher ? `, ${o.publisher}` : ""}, {o.issueCount} {o.issueCount === 1 ? "número" : "números"}
                   </button>
                 ))}
               </div>)}
           <div className="grid2">
             <label>Año de inicio
               <input inputMode="numeric" value={series.yearBegan ?? ""} placeholder="2016"
-                onChange={(e) => setSeries({ ...series, yearBegan: Number(e.target.value.replace(/\D/g, "")) || null, metronId: null })} />
+                onChange={(e) => setSeries({ ...series, yearBegan: Number(e.target.value.replace(/\D/g, "")) || null, metronId: null, gcdId: null })} />
             </label>
             <label>Número<input name="issueNumber" defaultValue={start.issueNumber ?? ""} required maxLength={25} autoComplete="off" /></label>
           </div>

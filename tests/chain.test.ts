@@ -51,7 +51,7 @@ it("un cómic no gasta consultas en fuentes de productos", async () => {
   process.env.METRON_TOKEN = "m";
   replies = {};
   await lookup("75960609558200111", null);
-  expect(new Set(hosts)).toEqual(new Set(["metron.cloud"]));
+  expect(new Set(hosts)).toEqual(new Set(["www.comics.org", "metron.cloud"]));
 });
 
 const FC27 = "014633385915";

@@ -18,6 +18,7 @@ it("dice en los logs qué fuente se conectó, sin mostrar claves", async () => {
     const { host } = new URL(url);
     if (host.startsWith("scandex")) return Response.json({}, { status: 401 });
     if (host === "api.upcitemdb.com") return Response.json({}, { status: 429 });
+    if (host === "www.comics.org") return Response.json({}, { status: 403 });
     if (host === "myproduct.guru") throw new Error("red");
     return storeCalls++ === 0
       ? Response.json({ error: "scrape_pending" }, { status: 404 })
@@ -26,6 +27,7 @@ it("dice en los logs qué fuente se conectó, sin mostrar claves", async () => {
   await checkSources(0);
   expect([...lines].sort()).toEqual([
     "[fuentes] Discogs: NO DISPONIBLE, no tiene clave configurada",
+    "[fuentes] Grand Comics Database: NO DISPONIBLE, bloqueó la conexión",
     "[fuentes] Metron: NO DISPONIBLE, no tiene clave configurada",
     "[fuentes] ProductGuru: NO DISPONIBLE, no respondió",
     "[fuentes] RetailerAPI: conectada, está buscando el código de prueba",

@@ -29,13 +29,24 @@ export interface Candidate {
   year: number | null;
   barcode: string | null;
   imageUrl: string | null;
-  source: "manual" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru" | "wikidata" | "retailerapi";
+  source: "manual" | "gcd" | "metron" | "discogs" | "upcitemdb" | "scandex" | "productguru" | "wikidata" | "retailerapi";
   sourceUrl: string | null;
   variant: string;
   /** Aviso para la persona, por ejemplo cuando la portada exacta no está confirmada. */
   note: string | null;
-  series: { name: string; yearBegan: number | null; volume: number | null; metronId: number | null } | null;
+  series: { name: string; yearBegan: number | null; volume: number | null; metronId: number | null; gcdId: number | null } | null;
   issueNumber: string | null;
+}
+
+/** Una serie de cómics encontrada por nombre en alguno de los catálogos. */
+export interface SeriesOption {
+  metronId: number | null;
+  gcdId: number | null;
+  name: string;
+  yearBegan: number | null;
+  volume: number | null;
+  issueCount: number;
+  publisher: string | null;
 }
 
 /** Un juego encontrado por nombre, con las consolas en las que salió. */

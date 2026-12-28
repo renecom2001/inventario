@@ -2,16 +2,22 @@
 let storeCalls = 0;
 const realFetch = globalThis.fetch;
 const page = (results) => ({ results, next: null, previous: null, count: results.length });
-const series = { id: 5, name: "Phoenix Resurrection", volume: 1, year_began: 2017 };
-const issue = (number) => ({ id: Number(number), number, cover_date: "2018-02-01", image: null, issue: `Phoenix #${number}`, series });
+const series = { id: 5, name: "Phoenix Resurrection" };
+const cover = "https://files1.comics.org/img/1.jpg?verify=1";
+const issue = (number) => ({ id: Number(number), number, series, variant_name: "", variant_of: null, key_date: "2018-02-00", barcode: `75960609558200${number}11`, cover_url: cover });
+const artists = { 1: "Stanley Lau (as Artgerm)", 3: "Leinil Francis Yu" };
+const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/APn+v//Z", "base64");
 
 function answer(url) {
-  if (url.hostname === "metron.cloud") {
-    if (url.pathname === "/api/series/5/issue_list/") return page(["1", "2", "3", "4", "5"].map(issue));
-    if (url.pathname === "/api/issue/") return page(url.searchParams.get("upc") === "75960609558200111" ? [issue("1")] : []);
-    if (url.pathname === "/api/issue/1/") return { publisher: { name: "Marvel" }, credits: [{ creator: "Stanley \"Artgerm\" Lau", role: [{ name: "Cover" }] }], variants: [] };
-    if (url.pathname === "/api/issue/3/") return { publisher: { name: "Marvel" }, credits: [{ creator: "Leinil Francis Yu", role: [{ name: "Cover" }] }], variants: [] };
-    if (url.pathname === "/api/series/") return page([{ id: 8, series: "Batman (2016)", year_began: 2016, volume: 3, issue_count: 150 }]);
+  if (url.hostname === "files1.comics.org") return new Response(jpeg, { headers: { "Content-Type": "image/jpeg" } });
+  if (url.hostname === "www.comics.org") {
+    const path = url.pathname.replace("/api/v2", "");
+    if (path === "/issues/" && url.searchParams.has("series")) return page(["1", "2", "3", "4", "5"].map(issue).filter(({ number }) => (url.searchParams.get("number") ?? number) === number));
+    if (path === "/issues/") return page(url.searchParams.get("barcode") === "75960609558200111" ? [issue("1")] : []);
+    const id = /^\/issues\/(\d)\/$/.exec(path)?.[1];
+    if (id) return { ...issue(id), stories: [{ type: { name: "cover" }, pencils: [artists[id] ?? "?"] }] };
+    if (path === "/series/5/") return { ...series, year_began: 2017, publisher: { name: "Marvel" }, publication_type: "magazine", issue_count: 5 };
+    if (path === "/series/") return page([{ id: 8, name: "Batman", year_began: 2016, publisher: { name: "DC" }, publication_type: "magazine", issue_count: 163 }]);
   }
   if (url.hostname === "api.upcitemdb.com") {
     return { items: url.searchParams.get("upc") === "045496870010" ? [{ title: "Super Mario 64 Nintendo 64", brand: "Nintendo", category: "Video Game Software", images: [] }] : [] };
@@ -38,5 +44,5 @@ function answer(url) {
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : (input.url ?? input));
   const body = answer(url);
-  return body ? Response.json(body, { status: body.status ?? 200 }) : realFetch(input, init);
+  return body instanceof Response ? body : body ? Response.json(body, { status: body.status ?? 200 }) : realFetch(input, init);
 };

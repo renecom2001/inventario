@@ -8,7 +8,6 @@ import { getSeries, type ItemRow } from "@/lib/repo";
 import { SeriesTools } from "./series-tools";
 
 const BASIS = {
-  catalog: "La lista de números viene del catálogo de Metron.",
   goal: "La lista usa el rango que elegiste.",
   gaps: "Sin catálogo para esta serie, solo se ven los huecos hasta tu número más alto. Elige un rango para completarla.",
 };
@@ -74,7 +73,9 @@ export default async function SeriesPage({ params, searchParams }: Props) {
               );
             })}
           </ul>
-          <p className="muted small">{BASIS[run.basis]}</p>
+          <p className="muted small">{run.basis !== "catalog" ? BASIS[run.basis] : series.gcd_id
+            ? <>La lista de números viene de <a href={`https://www.comics.org/series/${series.gcd_id}/`} target="_blank" rel="noopener">Grand Comics Database</a>, CC BY-SA 4.0.</>
+            : "La lista de números viene del catálogo de Metron."}</p>
         </section>
         {[...byNumber].filter(([, own]) => own.length > 1).map(([number, own]) => (
           <section key={number} id={`n-${number}`} className="stack">
@@ -82,7 +83,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
             <ul className="items">{own.map((item) => <li key={item.id}><Link href={`/articulo/${item.id}`}>{item.variant || "Portada principal"}</Link></li>)}</ul>
           </section>
         ))}
-        <SeriesTools id={series.id} from={series.goal_from} to={series.goal_to} hasSource={series.metron_id !== null} />
+        <SeriesTools id={series.id} from={series.goal_from} to={series.goal_to} hasSource={series.gcd_id !== null || series.metron_id !== null} />
       </main>
       <Dock current="tiradas" />
     </>

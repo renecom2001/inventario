@@ -15,7 +15,8 @@ Esta etapa no incluye precios de mercado.
    | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
    | `APP_PASSWORD` | La contraseña con la que vas a entrar, de 8 caracteres o más |
    | `SESSION_SECRET` | Texto aleatorio de 32 caracteres o más (`openssl rand -hex 32`) |
-   | `METRON_TOKEN` | Opcional. Identifica cómics y trae la lista de números de cada serie |
+   | `GCD_USER` y `GCD_PASSWORD` | Opcionales. Correo y contraseña de una cuenta gratuita de Grand Comics Database, para identificar más cómics por hora |
+   | `METRON_TOKEN` | Opcional. Segunda fuente de cómics |
    | `DISCOGS_TOKEN` | Opcional. Identifica vinilos |
    | `SCANDEX_TOKEN` | Opcional, recomendada. Identifica videojuegos |
    | `RETAILERAPI_KEY` | Opcional, recomendada. Identifica lanzamientos recientes y otros productos |
@@ -27,6 +28,7 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 
 ### Claves de las fuentes
 
+- **Grand Comics Database (cómics):** funciona sin clave, con 30 consultas por hora. Con una cuenta gratuita de [comics.org](https://www.comics.org) sube a unas 2,000 al día: usa una contraseña que no tengas en otro sitio.
 - **Metron:** crea una cuenta en [metron.cloud](https://metron.cloud), abre tu perfil, entra a **API Tokens** y usa **Generate Token**. Se muestra una sola vez.
 - **Discogs:** con tu cuenta, genera un token personal en [discogs.com/settings/developers](https://www.discogs.com/settings/developers).
 - **ScanDex (videojuegos):** crea una cuenta en [scandex.gamery.app](https://scandex.gamery.app/account) y copia tu clave personal. Es gratuita por ahora.
@@ -38,13 +40,13 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 
 ### Fotos y portadas
 
-Cada artículo muestra tu foto si le pusiste una, si no la portada que encuentre la app y, si tampoco hay, una dibujada. Las fotos se guardan reducidas en PostgreSQL. Las portadas se buscan solas, de a pocas, al agregar un artículo y al abrir el inicio: IGDB para juegos, Metron para cómics, Cover Art Archive para vinilos (sin clave) y RetailerAPI para lo demás.
+Cada artículo muestra tu foto si le pusiste una, si no la portada que encuentre la app y, si tampoco hay, una dibujada. Las fotos se guardan reducidas en PostgreSQL. Las portadas se buscan solas, de a pocas, al agregar un artículo y al abrir el inicio: IGDB para juegos, Grand Comics Database y Metron para cómics, Cover Art Archive para vinilos (sin clave) y RetailerAPI para lo demás.
 
 ### Cómo se organiza
 
 El inicio muestra los últimos 6 artículos y, por tipo, separadores para entrar: videojuegos por consola y género, cómics por editorial, artista de portada y serie, vinilos por género y artista, Blu-ray por género y formato. La búsqueda combina palabras: `dc artgerm batman`.
 
-Estos datos se completan solos, también para lo ya guardado: Wikidata y Wikipedia dan género y sinopsis de juegos y películas sin clave (IGDB los complementa si está configurada), MusicBrainz da el género de los vinilos sin clave, y Metron da editorial y artista de los cómics. El artista de una variante se toma del nombre que le da Metron; si no lo dice, queda sin artista.
+Estos datos se completan solos, también para lo ya guardado: Wikidata y Wikipedia dan género y sinopsis de juegos y películas sin clave (IGDB los complementa si está configurada), MusicBrainz da el género de los vinilos sin clave, y Grand Comics Database da editorial y artista de los cómics, sin clave. Metron los complementa si está configurada. El artista de una variante se toma del nombre que le da Metron; si no lo dice, queda sin artista.
 
 Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 

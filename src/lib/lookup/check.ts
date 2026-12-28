@@ -1,12 +1,13 @@
 import { parseBarcode } from "../barcode";
 import type { Candidate } from "../types";
+import { GCD, lookupComicInGcd } from "./gcd";
 import { SourcePending, SourceUnavailable } from "./http";
 import { lookupComic } from "./metron";
 import { lookupGame, lookupGeneral, lookupProduct, lookupStores, lookupVinyl } from "./products";
 
 /** EA Sports FC 27 de PS5: un lanzamiento reciente muestra también hasta dónde llega cada fuente. */
 const PRODUCT = parseBarcode("014633385915")!;
-/** Portada principal de un cómic, que Metron resuelve con una sola consulta. */
+/** Portada principal de un cómic, que se resuelve sin buscar variantes. */
 const COMIC = parseBarcode("75960609558200111")!;
 
 const RETRY_MS = 60_000;
@@ -16,6 +17,7 @@ const CHECKS: { name: string; run: () => Promise<Candidate[]> }[] = [
   { name: "UPCitemdb", run: () => lookupProduct(PRODUCT, "videogame") },
   { name: "ProductGuru", run: () => lookupGeneral(PRODUCT, "videogame") },
   { name: "RetailerAPI", run: () => lookupStores(PRODUCT, "videogame") },
+  { name: GCD, run: () => lookupComicInGcd(COMIC) },
   { name: "Metron", run: () => lookupComic(COMIC) },
   { name: "Discogs", run: () => lookupVinyl(PRODUCT) },
 ];

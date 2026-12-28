@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const video = `${shots}/comic.y4m`;
 writeBarcodeVideo(video, "759606095582", "00111");
 
-const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", TWITCH_CLIENT_ID: "x", TWITCH_CLIENT_SECRET: "x", RETAILERAPI_KEY: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
+const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), TWITCH_CLIENT_ID: "x", TWITCH_CLIENT_SECRET: "x", RETAILERAPI_KEY: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
 execFileSync("node", ["scripts/migrate.mjs"], { env: { ...process.env, DATABASE_URL: url } });
 const db = new pg.Client({ connectionString: url });
 await db.connect();
@@ -35,6 +35,8 @@ try {
   assert.equal((await fetch(`${base}/api/buscar?codigo=1`)).status, 401);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ["camera"] });
   context.setDefaultTimeout(10_000);
+  const drawing = (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#a32a1c"/></svg>' });
+  await context.route("https://files1.comics.org/**", drawing);
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
@@ -145,7 +147,7 @@ try {
   await page2.getByText("ya está en tu inventario").waitFor();
   await page2.goto(`${base}/pendientes`);
   await page2.getByText("No queda ninguno por revisar.").waitFor();
-  assert.equal((await db.query("SELECT i.title FROM photos p JOIN items i ON i.id = p.item_id")).rows[0].title, "Millennium Falcon 75192");
+  assert.equal((await db.query("SELECT i.title FROM photos p JOIN items i ON i.id = p.item_id WHERE p.own")).rows[0].title, "Millennium Falcon 75192");
 
   // Un juego que ninguna fuente conoce se busca por nombre, y después su código ya se reconoce
   await page2.goto(`${base}/escanear?tipo=videogame`);
@@ -208,6 +210,8 @@ try {
   const unfinished = "SELECT count(*)::int AS n FROM items WHERE (type = 'comic' AND (artists = '{}' OR grouping IS NULL)) OR (type = 'videogame' AND (genres = '{}' OR synopsis IS NULL))";
   for (let i = 0; i < 40 && (await db.query(unfinished)).rows[0].n > 0; i++) await new Promise((resolve) => setTimeout(resolve, 250));
   assert.equal((await db.query(unfinished)).rows[0].n, 0);
+  // La portada del cómic se descarga y no pasa por foto de la persona
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM photos p JOIN items i ON i.id = p.item_id WHERE i.type = 'comic' AND NOT p.own")).rows[0].n, 1);
   await page.reload();
   await shot("6-inicio");
   await page.getByRole("link", { name: "PlayStation 5 2" }).click();

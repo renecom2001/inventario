@@ -2,8 +2,9 @@ import { parseBarcode, type Barcode } from "../barcode";
 import { findOwned } from "../repo";
 import type { Candidate, ItemType, LookupResult } from "../types";
 import { InputError } from "../validate";
+import { GCD, lookupComicInGcd } from "./gcd";
 import { SourcePending, SourceUnavailable } from "./http";
-import { lookupComic } from "./metron";
+import { lookupComic, metronConfigured } from "./metron";
 import { lookupGame, lookupGeneral, lookupProduct, lookupStores, lookupVinyl } from "./products";
 
 const STORES = "RetailerAPI";
@@ -14,7 +15,8 @@ interface Source { name: string; run: () => Promise<Candidate[]> }
 function sourcesFor(barcode: Barcode, type: ItemType | null): Source[] {
   const comicCode = barcode.main.length === 12 && barcode.addon.length === 5;
   if (type === "comic" || (type === null && comicCode)) {
-    return comicCode ? [{ name: "Metron", run: () => lookupComic(barcode) }] : [];
+    if (!comicCode) return [];
+    return [{ name: GCD, run: () => lookupComicInGcd(barcode) }, ...(metronConfigured() ? [{ name: "Metron", run: () => lookupComic(barcode) }] : [])];
   }
   const sources: Source[] = [
     { name: "UPCitemdb", run: () => lookupProduct(barcode, type) },
@@ -55,8 +57,8 @@ export async function lookup(raw: string, type: ItemType | null, again = false):
   }
   console.warn(`[fuentes] Código ${barcode.code} sin resultado. ${base.trace.map(({ source, answer }) => `${source}: ${answer}`).join(". ")}`);
 
-  if (sources[0]!.name === "Metron") {
-    const reason = failures[0] ?? "Metron no tiene este código";
+  if (sources[0]!.name === GCD) {
+    const reason = failures.join(". ") || "Los catálogos de cómics no tienen este código";
     return { ...base, status: failures.length > 0 ? "unavailable" : "not_found", message: `${reason}. Puedes capturar los datos a mano.` };
   }
   const message = failures.length === sources.length

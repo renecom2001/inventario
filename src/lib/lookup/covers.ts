@@ -2,7 +2,9 @@ import { parseBarcode } from "../barcode";
 import { guessConsole } from "../consoles";
 import { rows } from "../db";
 import { normalizeIssue } from "../issues";
+import { saveCover } from "../photos";
 import type { ItemType } from "../types";
+import { downloadGcdCover, fetchGcdDetails } from "./gcd";
 import { getJson, postJson, SourcePending, SourceUnavailable } from "./http";
 import { fetchIssueImage, metronConfigured } from "./metron";
 import { plain } from "./names";
@@ -17,6 +19,8 @@ export interface Wanted {
   issue_number: string | null;
   variant: string;
   metron_id: number | null;
+  gcd_id: number | null;
+  source_url: string | null;
 }
 
 const PER_ROUND = 4;
@@ -86,6 +90,11 @@ export async function vinylCover(item: Pick<Wanted, "title" | "grouping" | "barc
   return art?.images?.some((image) => image.front) ? `https://coverartarchive.org/release-group/${group}/front-500` : null;
 }
 
+async function gcdCover(item: Wanted): Promise<Buffer | null> {
+  const url = (await fetchGcdDetails(item))?.coverUrl;
+  return url ? downloadGcdCover(url) : null;
+}
+
 async function comicCover(item: Wanted): Promise<string | null> {
   // De una variante solo se conoce la portada principal, que no es la suya.
   if (!item.metron_id || !item.issue_number || item.variant) return null;
@@ -98,9 +107,9 @@ export async function storeCover(item: Pick<Wanted, "barcode" | "type">): Promis
   return barcode ? (await lookupStores(barcode, item.type)).find((found) => found.imageUrl && found.note !== UNCONFIRMED)?.imageUrl ?? null : null;
 }
 
-/** Solo las fuentes configuradas. Al agregar una clave la lista cambia y todo se vuelve a intentar. */
-function sourcesFor(type: ItemType): { name: string; run: (item: Wanted) => Promise<string | null> }[] {
-  if (type === "comic") return metronConfigured() ? [{ name: "metron", run: comicCover }] : [];
+/** Solo las fuentes configuradas. Dan una dirección que se conserva, o la imagen si su dirección vence. Al agregar una clave la lista cambia y todo se vuelve a intentar. */
+function sourcesFor(type: ItemType): { name: string; run: (item: Wanted) => Promise<string | Buffer | null> }[] {
+  if (type === "comic") return [{ name: "gcd", run: gcdCover }, ...(metronConfigured() ? [{ name: "metron", run: comicCover }] : [])];
   const stores = process.env.RETAILERAPI_KEY ? [{ name: "tiendas", run: storeCover }] : [];
   if (type === "vinyl") return [{ name: "musicbrainz", run: vinylCover }, ...stores];
   if (type === "videogame" && igdbConfigured()) return [{ name: "igdb", run: gameCover }, ...stores];
@@ -109,13 +118,14 @@ function sourcesFor(type: ItemType): { name: string; run: (item: Wanted) => Prom
 
 export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const configured = () => [igdbConfigured() && "igdb", metronConfigured() && "metron", process.env.RETAILERAPI_KEY && "tiendas"].filter(Boolean).join(",");
+const configured = () => ["gcd", igdbConfigured() && "igdb", metronConfigured() && "metron", process.env.RETAILERAPI_KEY && "tiendas"].filter(Boolean).join(",");
 
-async function findCover(item: Wanted): Promise<{ url: string | null; retry: string }> {
+async function findCover(item: Wanted): Promise<{ url: string | null; jpeg?: Buffer; retry: string }> {
   let retry = "30 days";
   for (const source of sourcesFor(item.type)) {
     try {
       const url = await source.run(item);
+      if (Buffer.isBuffer(url)) return { url: null, jpeg: url, retry };
       if (url?.startsWith("https://")) return { url, retry };
     } catch (error) {
       if (error instanceof SourcePending) retry = "2 minutes";
@@ -138,17 +148,18 @@ export async function fillCovers(): Promise<void> {
     // Aparta los artículos antes de buscar, para que dos visitas seguidas no gasten doble cupo.
     const items = await rows<Wanted>(
       `UPDATE items i SET cover_retry_at = now() + interval '10 minutes', cover_sources = $2
-       FROM (SELECT w.id, s.metron_id FROM items w LEFT JOIN series s ON s.id = w.series_id
+       FROM (SELECT w.id, s.metron_id, s.gcd_id FROM items w LEFT JOIN series s ON s.id = w.series_id
              WHERE w.image_url IS NULL AND NOT EXISTS (SELECT 1 FROM photos WHERE item_id = w.id)
                AND (w.cover_retry_at <= now() OR w.cover_sources IS DISTINCT FROM $2)
              ORDER BY w.id DESC LIMIT $1) pick
        WHERE i.id = pick.id
-       RETURNING i.id, i.type, i.title, i.grouping, i.barcode, i.issue_number, i.variant, pick.metron_id`,
+       RETURNING i.id, i.type, i.title, i.grouping, i.barcode, i.issue_number, i.variant, i.source_url, pick.metron_id, pick.gcd_id`,
       [PER_ROUND, configured()],
     );
     for (const [index, item] of items.entries()) {
       if (index > 0) await pause(PAUSE_MS);
-      const { url, retry } = await findCover(item);
+      const { url, jpeg, retry } = await findCover(item);
+      if (jpeg) await saveCover(item.id, jpeg);
       await rows("UPDATE items SET image_url = coalesce(image_url, $2), cover_retry_at = now() + $3::interval WHERE id = $1", [item.id, url, retry]);
     }
   } catch (error) {

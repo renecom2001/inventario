@@ -1,6 +1,6 @@
 import type { Barcode } from "../barcode";
 import { normalizeIssue } from "../issues";
-import type { Candidate } from "../types";
+import type { Candidate, SeriesOption } from "../types";
 import { getJson, SourceUnavailable } from "./http";
 
 const BASE = "https://metron.cloud/api";
@@ -15,8 +15,6 @@ interface MetronIssue {
   series: { id?: number; name: string; volume: number; year_began: number };
 }
 interface MetronSeries { id: number; series: string; year_began: number; volume: number; issue_count: number }
-
-export interface SeriesOption { metronId: number; name: string; yearBegan: number; volume: number; issueCount: number }
 
 export const metronConfigured = () => Boolean(process.env.METRON_TOKEN);
 
@@ -38,7 +36,7 @@ function toCandidate(issue: MetronIssue, barcode: string, note: string | null): 
     sourceUrl: `https://metron.cloud/issue/${issue.id}/`,
     variant: "",
     note,
-    series: { name: issue.series.name, yearBegan: issue.series.year_began, volume: issue.series.volume, metronId: issue.series.id ?? null },
+    series: { name: issue.series.name, yearBegan: issue.series.year_began, volume: issue.series.volume, metronId: issue.series.id ?? null, gcdId: null },
     issueNumber: issue.number,
   };
 }
@@ -65,6 +63,8 @@ export async function searchSeries(name: string): Promise<SeriesOption[]> {
   const page = await get<MetronSeries>(`${BASE}/series/?name=${encodeURIComponent(name)}`);
   return page.results.map((s) => ({
     metronId: s.id,
+    gcdId: null,
+    publisher: null,
     // Metron agrega el año al nombre, por ejemplo "Batman (2016)".
     name: s.series.replace(/\s*\(\d{4}\)$/, ""),
     yearBegan: s.year_began,

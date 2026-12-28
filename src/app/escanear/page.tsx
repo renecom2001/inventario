@@ -14,16 +14,16 @@ type Query = Promise<Record<"tipo" | "codigo" | "serie" | "numero", string | str
 export default async function ScanPage({ searchParams }: { searchParams: Query }) {
   await requireSession();
   const { tipo, codigo, serie, numero } = await searchParams;
-  const known: KnownSeries[] = (await listSeries()).map(({ series }) => ({ name: series.name, yearBegan: series.year_began, metronId: series.metron_id }));
+  const known: KnownSeries[] = (await listSeries()).map(({ series }) => ({ name: series.name, yearBegan: series.year_began, metronId: series.metron_id, gcdId: series.gcd_id }));
 
   let start: Partial<Candidate> | null = null;
   if (typeof serie === "string" && /^\d{1,15}$/.test(serie)) {
     const found = await getSeries(Number(serie));
     if (found) {
-      const { name, year_began, volume, metron_id, publisher } = found.series;
+      const { name, year_began, volume, metron_id, gcd_id, publisher } = found.series;
       start = {
         type: "comic", grouping: publisher, issueNumber: typeof numero === "string" ? normalizeIssue(numero) : null,
-        series: { name, yearBegan: year_began, volume, metronId: metron_id },
+        series: { name, yearBegan: year_began, volume, metronId: metron_id, gcdId: gcd_id },
       };
     }
   }

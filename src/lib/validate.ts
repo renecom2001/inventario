@@ -67,7 +67,7 @@ export interface NewItem {
   source: string;
   sourceUrl: string | null;
   variant: string;
-  series: { name: string; yearBegan: number | null; volume: number | null; metronId: number | null } | null;
+  series: { name: string; yearBegan: number | null; volume: number | null; metronId: number | null; gcdId: number | null } | null;
   issueNumber: string | null;
   copy: CopyInput;
 }
@@ -122,6 +122,7 @@ export function parseNewItem(value: unknown): NewItem {
       yearBegan: integer(rawSeries, "yearBegan", 1890, 2100, "Año de inicio"),
       volume: integer(rawSeries, "volume", 1, 999, "Volumen"),
       metronId: integer(rawSeries, "metronId", 1, 2_147_483_647, "Serie"),
+      gcdId: integer(rawSeries, "gcdId", 1, 2_147_483_647, "Serie"),
     };
     title = `${name} #${issueNumber}`;
   }
@@ -135,8 +136,8 @@ export function parseNewItem(value: unknown): NewItem {
     grouping: text(raw, "grouping", 120),
     year: integer(raw, "year", 1800, 2100, "Año"),
     barcode,
-    // Las condiciones de Discogs no permiten guardar sus imágenes.
-    imageUrl: source === "discogs" ? null : httpsUrl(raw, "imageUrl"),
+    // Las condiciones de Discogs no permiten guardar sus imágenes. Las direcciones de Grand Comics Database vencen: esa portada se descarga después.
+    imageUrl: source === "discogs" || source === "gcd" ? null : httpsUrl(raw, "imageUrl"),
     source,
     sourceUrl: httpsUrl(raw, "sourceUrl"),
     variant: text(raw, "variant", 120) ?? "",

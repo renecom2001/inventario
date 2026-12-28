@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fillCovers } from "../src/lib/lookup/covers";
-import { readPhoto, savePhoto } from "../src/lib/photos";
+import { deletePhoto, readPhoto, saveCover, savePhoto } from "../src/lib/photos";
 import { pool } from "../src/lib/db";
 import * as repo from "../src/lib/repo";
 import { parseNewItem } from "../src/lib/validate";
@@ -58,6 +58,30 @@ describe.skipIf(!url)("repo", () => {
     const manual = await repo.addItem(comic("1"));
     const scanned = await repo.addItem(comic("2", { series: { name: "Batman", yearBegan: 2016, volume: 3, metronId: 77 } }));
     expect(scanned.seriesId).toBe(manual.seriesId);
+  });
+
+  it("una misma serie puede estar en los dos catálogos, y dos series homónimas no se mezclan", async () => {
+    const named = (gcdId: number | null, metronId: number | null) => ({ series: { name: "Batman", yearBegan: 2016, gcdId, metronId } });
+    const first = await repo.addItem(comic("1", named(103016, null)));
+    expect((await repo.addItem(comic("2", named(null, 77)))).seriesId).toBe(first.seriesId);
+    expect((await repo.addItem(comic("3", named(103016, null)))).seriesId).toBe(first.seriesId);
+    expect((await repo.addItem(comic("1", named(104082, null)))).seriesId).not.toBe(first.seriesId);
+    expect((await repo.getSeries(first.seriesId!))!.series).toMatchObject({ gcd_id: 103016, metron_id: 77 });
+  });
+
+  it("una portada descargada no cuenta como foto propia ni la reemplaza", async () => {
+    const { itemId } = await repo.addItem(comic("1", { source: "gcd", imageUrl: "https://files1.comics.org/a.jpg?verify=1" }));
+    expect((await repo.getItem(itemId))!.item.image_url).toBeNull();
+    const cover = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]);
+    const mine = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 2]);
+    await saveCover(itemId, cover);
+    expect((await repo.getItem(itemId))!.item).toMatchObject({ own_photo: false, image_url: expect.stringContaining("/foto?v=") });
+    await deletePhoto(itemId);
+    expect(await readPhoto(itemId)).toEqual(cover);
+    await savePhoto(itemId, mine);
+    await saveCover(itemId, cover);
+    expect((await repo.getItem(itemId))!.item.own_photo).toBe(true);
+    expect(await readPhoto(itemId)).toEqual(mine);
   });
 
   it("no guarda el código de un cómic si falta el suplemento", async () => {

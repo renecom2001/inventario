@@ -1,14 +1,16 @@
 import { rows } from "../db";
 import { filmGenres, gameGenres, musicGenres, shorten } from "../genres";
 import { artistName } from "../organize";
+import { saveCover } from "../photos";
 import type { ItemType } from "../types";
 import { fillCovers, findIgdbGame, findRelease, igdbConfigured, pause, PAUSE_MS, type Wanted } from "./covers";
+import { downloadGcdCover, fetchGcdDetails, GCD } from "./gcd";
 import { getJson, SourceUnavailable } from "./http";
 import { fetchComicDetails, metronConfigured } from "./metron";
 import { fetchWork, type WorkDetails } from "./wikidata";
 
-interface Target extends Wanted { source_url: string | null }
-interface Details { genres?: string[]; artists?: string[]; publisher?: string | null; image?: string | null; synopsis?: WorkDetails["synopsis"] }
+interface Target extends Wanted { image_url: string | null }
+interface Details { genres?: string[]; artists?: string[]; publisher?: string | null; image?: string | null; jpeg?: Buffer | null; synopsis?: WorkDetails["synopsis"] }
 
 const PER_ROUND = 12;
 
@@ -51,15 +53,19 @@ async function vinylDetails(item: Target, attempt: Attempt): Promise<Details> {
 }
 
 async function comicDetails(item: Target, attempt: Attempt): Promise<Details> {
+  const free = await attempt(GCD, () => fetchGcdDetails(item));
+  // La misma respuesta trae la portada, así que se aprovecha para no repetir la consulta.
+  const jpeg = free?.coverUrl && !item.image_url ? await attempt(GCD, () => downloadGcdCover(free.coverUrl!)) : null;
+  if (free && (free.artists.length > 0 || !metronConfigured())) return { publisher: free.publisher, artists: [...new Set(free.artists.map(artistName))], jpeg };
   const found = metronConfigured() ? await attempt("Metron", () => fetchComicDetails(item)) : null;
-  return found ? { publisher: found.publisher, artists: [...new Set(found.artists.map(artistName))], image: found.variantImage } : {};
+  return found ? { publisher: found.publisher, artists: [...new Set(found.artists.map(artistName))], image: found.variantImage, jpeg } : { publisher: free?.publisher, jpeg };
 }
 
 const FINDERS: Partial<Record<ItemType, (item: Target, attempt: Attempt) => Promise<Details>>> = {
   videogame: gameDetails, bluray: filmDetails, vinyl: vinylDetails, comic: comicDetails,
 };
 
-const configured = () => [igdbConfigured() && "igdb", metronConfigured() && "metron"].filter(Boolean).join(",");
+const configured = () => ["gcd", igdbConfigured() && "igdb", metronConfigured() && "metron"].filter(Boolean).join(",");
 
 let working = false;
 
@@ -70,7 +76,7 @@ export async function fillDetails(): Promise<void> {
   try {
     const items = await rows<Target>(
       `UPDATE items i SET details_retry_at = now() + interval '10 minutes', details_sources = $2
-       FROM (SELECT w.id, s.metron_id FROM items w LEFT JOIN series s ON s.id = w.series_id
+       FROM (SELECT w.id, s.metron_id, s.gcd_id FROM items w LEFT JOIN series s ON s.id = w.series_id
              WHERE CASE w.type
                  WHEN 'comic' THEN w.artists = '{}' OR w.grouping IS NULL
                  WHEN 'vinyl' THEN w.genres = '{}'
@@ -80,7 +86,7 @@ export async function fillDetails(): Promise<void> {
                AND (w.details_retry_at <= now() OR w.details_sources IS DISTINCT FROM $2)
              ORDER BY w.id DESC LIMIT $1) pick
        WHERE i.id = pick.id
-       RETURNING i.id, i.type, i.title, i.grouping, i.barcode, i.issue_number, i.variant, i.source_url, pick.metron_id`,
+       RETURNING i.id, i.type, i.title, i.grouping, i.barcode, i.issue_number, i.variant, i.source_url, i.image_url, pick.metron_id, pick.gcd_id`,
       [PER_ROUND, configured()],
     );
     for (const [index, item] of items.entries()) {
@@ -96,6 +102,7 @@ export async function fillDetails(): Promise<void> {
           return null;
         }
       });
+      if (found.jpeg) await saveCover(item.id, found.jpeg);
       const image = found.image?.startsWith("https://") ? found.image : null;
       await rows(
         `UPDATE items SET

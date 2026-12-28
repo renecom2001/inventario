@@ -51,6 +51,7 @@ export interface SeriesRow {
   volume: number | null;
   publisher: string | null;
   metron_id: number | null;
+  gcd_id: number | null;
   goal_from: number | null;
   goal_to: number | null;
   catalog_at: Date | null;
@@ -59,7 +60,7 @@ export interface SeriesRow {
 const ITEM_SELECT = `
   SELECT i.*, count(c.id) AS copies, max(c.grade) AS best_grade,
     s.name AS series_name, s.year_began AS series_year,
-    p.updated_at IS NOT NULL AS own_photo,
+    coalesce(p.own, false) AS own_photo,
     coalesce('/api/articulos/' || i.id || '/foto?v=' || floor(extract(epoch FROM p.updated_at) * 1000), i.image_url) AS image_url
   FROM items i JOIN copies c ON c.item_id = i.id LEFT JOIN photos p ON p.item_id = i.id LEFT JOIN series s ON s.id = i.series_id`;
 const ITEM_GROUP = "GROUP BY i.id, p.item_id, s.id";
@@ -69,31 +70,32 @@ const folded = (sql: string) => `translate(lower(${sql}), 'áéíóúüñ', 'aei
 
 async function findOrCreateSeries(client: pg.PoolClient, item: NewItem): Promise<number> {
   const series = item.series!;
-  if (series.metronId !== null) {
-    const known = await client.query<{ id: number }>("SELECT id FROM series WHERE metron_id = $1", [series.metronId]);
+  if (series.metronId !== null || series.gcdId !== null) {
+    const known = await client.query<{ id: number }>("SELECT id FROM series WHERE metron_id = $1 OR gcd_id = $2 ORDER BY id LIMIT 1", [series.metronId, series.gcdId]);
     if (known.rows[0]) return known.rows[0].id;
-    // Adopta la serie que se haya capturado a mano antes de identificarla.
+    // Adopta la serie que se haya capturado a mano, o identificado en el otro catálogo, antes que esta.
     const adopted = await client.query<{ id: number }>(
-      `UPDATE series SET metron_id = $1, volume = coalesce($4, volume), year_began = $3
-       WHERE id = (SELECT id FROM series WHERE metron_id IS NULL AND lower(name) = lower($2)
+      `UPDATE series SET metron_id = coalesce($1, metron_id), gcd_id = coalesce($5, gcd_id), volume = coalesce($4, volume), year_began = coalesce($3, year_began)
+       WHERE id = (SELECT id FROM series WHERE lower(name) = lower($2)
+                   AND ($1::int IS NULL OR metron_id IS NULL) AND ($5::int IS NULL OR gcd_id IS NULL)
                    AND (year_began = $3 OR year_began IS NULL) ORDER BY year_began NULLS LAST LIMIT 1)
        RETURNING id`,
-      [series.metronId, series.name, series.yearBegan, series.volume],
+      [series.metronId, series.name, series.yearBegan, series.volume, series.gcdId],
     );
     if (adopted.rows[0]) return adopted.rows[0].id;
   } else {
     const matches = await client.query<{ id: number }>(
       `SELECT id FROM series WHERE lower(name) = lower($1) AND year_began IS NOT DISTINCT FROM $2
-       ORDER BY metron_id NULLS LAST LIMIT 1`,
+       ORDER BY gcd_id NULLS LAST, metron_id NULLS LAST LIMIT 1`,
       [series.name, series.yearBegan],
     );
     if (matches.rows[0]) return matches.rows[0].id;
   }
   const created = await client.query<{ id: number }>(
-    `INSERT INTO series (name, year_began, volume, publisher, metron_id) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (lower(name), coalesce(year_began, 0), coalesce(metron_id, 0)) DO UPDATE SET name = series.name
+    `INSERT INTO series (name, year_began, volume, publisher, metron_id, gcd_id) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (lower(name), coalesce(year_began, 0), coalesce(metron_id, 0), coalesce(gcd_id, 0)) DO UPDATE SET name = series.name
      RETURNING id`,
-    [series.name, series.yearBegan, series.volume, item.grouping, series.metronId],
+    [series.name, series.yearBegan, series.volume, item.grouping, series.metronId, series.gcdId],
   );
   return created.rows[0]!.id;
 }

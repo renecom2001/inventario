@@ -9,7 +9,7 @@ import { TYPE_INFO } from "@/lib/types";
 import { PhotoTools } from "./photo-tools";
 import { AddCopy, DeleteCopy } from "./copies";
 
-const SOURCES: Record<string, string> = { metron: "Datos de Metron", discogs: "Data provided by Discogs.", productguru: "Data: ProductGuru", wikidata: "Ficha en Wikidata" };
+const SOURCES: Record<string, string> = { gcd: "Datos de Grand Comics Database, CC BY-SA 4.0", metron: "Datos de Metron", discogs: "Data provided by Discogs.", productguru: "Data: ProductGuru", wikidata: "Ficha en Wikidata" };
 
 const COVER_SOURCES = [
   { host: "https://images.igdb.com/", text: "Portada de IGDB", href: "https://www.igdb.com" },
