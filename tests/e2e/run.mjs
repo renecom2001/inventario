@@ -202,12 +202,34 @@ try {
 
   await page.goto(base);
   await page.getByRole("heading", { name: "5 artículos en tu colección" }).waitFor();
+  await page.getByRole("heading", { name: "Últimos escaneados" }).waitFor();
+  assert.ok(await page.locator(".shelf:not(.starters) li").count() <= 6);
+  // Lo ya guardado recibe género, sinopsis, editorial y artista sin que nadie los escriba
+  const unfinished = "SELECT count(*)::int AS n FROM items WHERE (type = 'comic' AND (artists = '{}' OR grouping IS NULL)) OR (type = 'videogame' AND (genres = '{}' OR synopsis IS NULL))";
+  for (let i = 0; i < 40 && (await db.query(unfinished)).rows[0].n > 0; i++) await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal((await db.query(unfinished)).rows[0].n, 0);
+  await page.reload();
   await shot("6-inicio");
+  await page.getByRole("link", { name: "PlayStation 5 2" }).click();
+  await page.getByRole("heading", { name: "PlayStation 5", exact: true }).waitFor();
+  await page.getByText("Deportes").first().waitFor();
+  await shot("11-consola");
+  await page.getByRole("link", { name: /^EA Sports FC 27/i }).first().click();
+  await page.getByText("es un videojuego de fútbol").waitFor();
+  await shot("12-ficha");
+  await page.goto(`${base}/tipo/videogame`);
+  await page.getByRole("heading", { name: /Nintendo 64/ }).waitFor();
+  await shot("13-videojuegos");
+  await page.goto(`${base}/?q=marvel+artgerm+phoenix`);
+  assert.equal(await page.locator(".shelf li").count(), 1);
+  await page.goto(`${base}/tipo/comic?editorial=Marvel`);
+  await page.getByRole("link", { name: /Artgerm/ }).first().waitFor();
+  await page.goto(base);
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot("7-escritorio");
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 700 });
-    for (const path of ["/", "/tiradas", "/serie/1", "/tipo/comic", "/articulo/1"]) {
+    for (const path of ["/", "/tiradas", "/serie/1", "/tipo/comic", "/tipo/videogame", "/tipo/videogame?consola=PlayStation+5", "/articulo/1"]) {
       await page.goto(base + path);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} se desborda a ${width}px`);
     }

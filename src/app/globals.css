@@ -126,7 +126,7 @@ h2.bay-head { justify-content: flex-start; gap: .5rem; }
 .shelf li { position: relative; min-width: 0; }
 /* La tabla de la repisa sigue hasta el borde aunque la fila no se llene. */
 .shelf li::before {
-  content: ""; position: absolute; z-index: -1; top: calc(var(--h) + 1rem); left: -2rem; width: 100vw; height: 1.0625rem; background: var(--board);
+  content: ""; position: absolute; z-index: -1; top: calc(var(--h) + 1rem); left: -2rem; width: calc(100vw + 4rem); height: 1.0625rem; background: var(--board);
 }
 .shelf a { position: relative; display: block; text-decoration: none; }
 .stand { height: calc(var(--h) + 1rem); display: flex; align-items: flex-end; padding-inline: .5rem; }
@@ -140,6 +140,23 @@ h2.bay-head { justify-content: flex-start; gap: .5rem; }
 .shelf.scroll { background: var(--board) 0 calc(var(--h) + 1rem) / 100% 1.0625rem no-repeat; }
 .shelf.scroll li::before { content: none; }
 .shelf.starters { --h: 6rem; --cell: 6.5rem; }
+
+/* Separadores: pestañas de cartón de pie sobre la repisa, como en una tienda de discos. */
+.tabs {
+  display: flex; gap: .375rem; overflow: auto hidden; scrollbar-width: none; scroll-padding-left: var(--gutter);
+  margin-inline: calc(var(--gutter) * -1); padding: .5rem var(--gutter) 1.0625rem; background: var(--board) 0 100% / 100% 1.0625rem no-repeat;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tabs li { flex: none; }
+.tabs a {
+  display: flex; align-items: center; gap: .5rem; min-height: 3rem; max-width: 80vw; padding: .5rem 1rem; border-radius: .625rem .625rem 0 0;
+  background: var(--label); color: var(--ink-dark); font-weight: 650; font-stretch: 95%; text-decoration: none; transition: transform .16s ease-out; transform-origin: bottom;
+}
+.tabs a span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.tabs a:active { transform: scaleY(1.08); }
+.tabs a:focus-visible { outline-offset: -5px; outline-color: var(--ink-dark); }
+.dividers { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.tabs-name { font-size: 1rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--soft); }
 
 /* Artículos: cada tipo con la proporción de su empaque. */
 .bay-comic { --w: 6.4rem; }
@@ -261,6 +278,8 @@ a:active .object { transform: translateY(-.375rem); }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1.25rem; }
 .facts > div { display: contents; }
 .facts dd { font-weight: 600; overflow-wrap: anywhere; }
+.synopsis { display: grid; gap: .25rem; max-width: 38rem; }
+.synopsis a { color: var(--soft); }
 .copies, .items { display: grid; gap: .625rem; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.125rem; border-radius: .75rem; background: var(--panel); }
 .items a:not(.button) { overflow-wrap: anywhere; }
@@ -324,4 +343,4 @@ a:active .object { transform: translateY(-.375rem); }
   a:hover .object { transform: translateY(-.375rem); }
   .dock a:hover, .bay-head > a:hover, .back:hover { color: var(--text); }
 }
-@media (prefers-reduced-motion: reduce) { .object { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .object, .tabs a { transition: none; } }

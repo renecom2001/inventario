@@ -19,6 +19,14 @@ export interface ItemRow {
   series_id: number | null;
   issue_number: string | null;
   variant: string;
+  genres: string[];
+  /** Artistas de la portada, en cómics. */
+  artists: string[];
+  synopsis: string | null;
+  synopsis_lang: string | null;
+  synopsis_url: string | null;
+  series_name: string | null;
+  series_year: number | null;
   copies: number;
   best_grade: number | null;
 }
@@ -50,9 +58,14 @@ export interface SeriesRow {
 
 const ITEM_SELECT = `
   SELECT i.*, count(c.id) AS copies, max(c.grade) AS best_grade,
+    s.name AS series_name, s.year_began AS series_year,
     p.updated_at IS NOT NULL AS own_photo,
     coalesce('/api/articulos/' || i.id || '/foto?v=' || floor(extract(epoch FROM p.updated_at) * 1000), i.image_url) AS image_url
-  FROM items i JOIN copies c ON c.item_id = i.id LEFT JOIN photos p ON p.item_id = i.id`;
+  FROM items i JOIN copies c ON c.item_id = i.id LEFT JOIN photos p ON p.item_id = i.id LEFT JOIN series s ON s.id = i.series_id`;
+const ITEM_GROUP = "GROUP BY i.id, p.item_id, s.id";
+
+/** Sin acentos ni mayúsculas, para que "accion" encuentre "Acción". */
+const folded = (sql: string) => `translate(lower(${sql}), 'áéíóúüñ', 'aeiouun')`;
 
 async function findOrCreateSeries(client: pg.PoolClient, item: NewItem): Promise<number> {
   const series = item.series!;
@@ -180,26 +193,23 @@ export const findOwned = (barcode: string) =>
     [barcode],
   );
 
-export async function countsByType(): Promise<Partial<Record<ItemType, number>>> {
-  const result = await rows<{ type: ItemType; total: number }>(
-    "SELECT i.type, count(*) AS total FROM copies c JOIN items i ON i.id = c.item_id GROUP BY i.type",
-  );
-  return Object.fromEntries(result.map((row) => [row.type, row.total]));
-}
-
 export async function listItems(filter: { type?: ItemType; query?: string; limit?: number }): Promise<ItemRow[]> {
-  const pattern = filter.query ? `%${filter.query.replace(/[\\%_]/g, "\\$&")}%` : null;
+  // Cada palabra puede estar en un dato distinto: "dc artgerm batman" es editorial, artista y serie.
+  const words = (filter.query ?? "").split(/\s+/).filter(Boolean).map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
   return rows<ItemRow>(
     `${ITEM_SELECT}
      WHERE ($1::text IS NULL OR i.type = $1)
-       AND ($2::text IS NULL OR i.title ILIKE $2 OR i.grouping ILIKE $2 OR i.barcode LIKE $2 OR c.cert_number LIKE $2)
-     GROUP BY i.id, p.item_id ORDER BY max(c.created_at) DESC, i.id DESC LIMIT $3`,
-    [filter.type ?? null, pattern, filter.limit ?? 500],
+       AND NOT EXISTS (
+         SELECT 1 FROM unnest($2::text[]) word
+         WHERE ${folded("concat_ws(' ', i.title, i.grouping, i.variant, i.year, i.barcode, array_to_string(i.genres, ' '), array_to_string(i.artists, ' '))")} NOT LIKE ${folded("word")}
+           AND NOT EXISTS (SELECT 1 FROM copies WHERE item_id = i.id AND cert_number LIKE word))
+     ${ITEM_GROUP} ORDER BY max(c.created_at) DESC, i.id DESC LIMIT $3`,
+    [filter.type ?? null, words, filter.limit ?? 500],
   );
 }
 
 export async function getItem(id: number): Promise<{ item: ItemRow; copies: CopyRow[] } | null> {
-  const [item] = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.id = $1 GROUP BY i.id, p.item_id`, [id]);
+  const [item] = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.id = $1 ${ITEM_GROUP}`, [id]);
   if (!item) return null;
   return { item, copies: await rows<CopyRow>("SELECT * FROM copies WHERE item_id = $1 ORDER BY created_at, id", [id]) };
 }
@@ -228,7 +238,7 @@ export async function getSeries(id: number): Promise<(SeriesWithRun & { items: I
   const [series] = await rows<SeriesRow>("SELECT * FROM series WHERE id = $1", [id]);
   if (!series) return null;
   const catalog = await rows<{ number: string }>("SELECT number FROM series_issues WHERE series_id = $1", [id]);
-  const items = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.series_id = $1 GROUP BY i.id, p.item_id ORDER BY i.id`, [id]);
+  const items = await rows<ItemRow>(`${ITEM_SELECT} WHERE i.series_id = $1 ${ITEM_GROUP} ORDER BY i.id`, [id]);
   return { series, items, run: runFor(series, catalog.map((c) => c.number), items.map((i) => i.issue_number!)) };
 }
 

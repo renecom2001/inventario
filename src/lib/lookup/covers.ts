@@ -5,6 +5,7 @@ import { normalizeIssue } from "../issues";
 import type { ItemType } from "../types";
 import { getJson, postJson, SourcePending, SourceUnavailable } from "./http";
 import { fetchIssueImage, metronConfigured } from "./metron";
+import { plain } from "./names";
 import { lookupStores, UNCONFIRMED } from "./products";
 
 export interface Wanted {
@@ -19,18 +20,15 @@ export interface Wanted {
 }
 
 const PER_ROUND = 4;
-const PAUSE_MS = 1100; // MusicBrainz admite una consulta por segundo.
-
-/** Compara nombres sin acentos, signos ni la edición, que no cambia de qué juego se trata. */
-export const plain = (name: string) =>
-  name.normalize("NFD").replace(/\p{M}|[™®©]/gu, "").toLowerCase()
-    .replace(/[\s:–-]+(?:standard|launch|deluxe|day one|greatest hits|complete|limited|special|collector'?s)(?: edition)?$/, "")
-    .replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const PAUSE_MS = 1100; // MusicBrainz admite una consulta por segundo.
 
 // Juegos: IGDB, gratuita para uso no comercial.
-interface IgdbGame { name: string; cover?: { image_id?: string }; platforms?: { name: string }[] }
+interface IgdbGame {
+  name: string; url?: string; summary?: string;
+  cover?: { image_id?: string }; platforms?: { name: string }[]; genres?: { name: string }[]; themes?: { name: string }[];
+}
 let igdbToken: { value: string; expires: number } | null = null;
-const igdbConfigured = () => Boolean(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
+export const igdbConfigured = () => Boolean(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
 
 async function igdbAuth(): Promise<string> {
   if (igdbToken && igdbToken.expires > Date.now()) return igdbToken.value;
@@ -41,29 +39,34 @@ async function igdbAuth(): Promise<string> {
   return igdbToken.value;
 }
 
-export async function gameCover(item: Pick<Wanted, "title" | "grouping">): Promise<string | null> {
+/** El juego de IGDB con el mismo nombre y consola que además cumple `useful`. */
+export async function findIgdbGame(item: Pick<Wanted, "title" | "grouping">, useful: (game: IgdbGame) => boolean): Promise<IgdbGame | null> {
   const words = item.title.replace(/["\\;]/g, " ");
   let games: IgdbGame[] | null;
   try {
-    games = (await postJson("https://api.igdb.com/v4/games", `search "${words}"; fields name,cover.image_id,platforms.name; limit 30;`, {
+    games = (await postJson("https://api.igdb.com/v4/games", `search "${words}"; fields name,url,summary,cover.image_id,platforms.name,genres.name,themes.name; limit 30;`, {
       "Client-ID": process.env.TWITCH_CLIENT_ID!, Authorization: `Bearer ${await igdbAuth()}`,
     })) as IgdbGame[] | null;
   } catch (error) {
     igdbToken = null; // Pudo vencer o haberse revocado: el siguiente intento pide otra.
     throw error;
   }
-  // Una portada de otro juego es peor que ninguna: el nombre debe coincidir y, si se sabe, también la consola.
+  // Los datos de otro juego son peores que ninguno: el nombre debe coincidir y, si se sabe, también la consola.
   const console = item.grouping && (guessConsole(item.grouping) ?? item.grouping);
-  const match = (games ?? []).find((game) =>
-    game.cover?.image_id && plain(game.name) === plain(item.title)
-    && (!console || (game.platforms ?? []).some((platform) => guessConsole(platform.name) === console || platform.name === console)));
+  return (games ?? []).find((game) =>
+    useful(game) && plain(game.name) === plain(item.title)
+    && (!console || (game.platforms ?? []).some((platform) => guessConsole(platform.name) === console || platform.name === console))) ?? null;
+}
+
+export async function gameCover(item: Pick<Wanted, "title" | "grouping">): Promise<string | null> {
+  const match = await findIgdbGame(item, (game) => Boolean(game.cover?.image_id));
   return match ? `https://images.igdb.com/igdb/image/upload/t_720p/${encodeURIComponent(match.cover!.image_id!)}.jpg` : null;
 }
 
 // Vinilos: MusicBrainz identifica el disco y Cover Art Archive da la portada. No piden clave.
-interface MbRelease { score?: number; title: string; "release-group"?: { id: string } }
+interface MbRelease { score?: number; title: string; "release-group"?: { id: string }; "artist-credit"?: { artist?: { id: string } }[] }
 
-export async function vinylCover(item: Pick<Wanted, "title" | "grouping" | "barcode">): Promise<string | null> {
+export async function findRelease(item: Pick<Wanted, "title" | "grouping" | "barcode">): Promise<MbRelease | undefined> {
   const search = async (query: string) =>
     ((await getJson(`https://musicbrainz.org/ws/2/release/?fmt=json&limit=5&query=${encodeURIComponent(query)}`)) as { releases?: MbRelease[] } | null)?.releases ?? [];
   const code = item.barcode && parseBarcode(item.barcode)?.main;
@@ -73,7 +76,11 @@ export async function vinylCover(item: Pick<Wanted, "title" | "grouping" | "barc
     await pause(PAUSE_MS);
     release = (await search(`release:${quoted(item.title)} AND artist:${quoted(item.grouping)}`)).find((r) => plain(r.title) === plain(item.title));
   }
-  const group = release?.["release-group"]?.id;
+  return release;
+}
+
+export async function vinylCover(item: Pick<Wanted, "title" | "grouping" | "barcode">): Promise<string | null> {
+  const group = (await findRelease(item))?.["release-group"]?.id;
   if (!group) return null;
   const art = (await getJson(`https://coverartarchive.org/release-group/${group}`)) as { images?: { front?: boolean }[] } | null;
   return art?.images?.some((image) => image.front) ? `https://coverartarchive.org/release-group/${group}/front-500` : null;
@@ -100,7 +107,7 @@ function sourcesFor(type: ItemType): { name: string; run: (item: Wanted) => Prom
   return stores;
 }
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const configured = () => [igdbConfigured() && "igdb", metronConfigured() && "metron", process.env.RETAILERAPI_KEY && "tiendas"].filter(Boolean).join(",");
 

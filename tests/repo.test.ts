@@ -82,12 +82,16 @@ describe.skipIf(!url)("repo", () => {
     expect(await repo.findOwned("75960609558200121")).toHaveLength(1);
   });
 
-  it("busca sin tratar % como comodín y cuenta por tipo", async () => {
+  it("busca sin tratar % como comodín", async () => {
     await repo.addItem(parseNewItem({ clientId: randomUUID(), type: "videogame", title: "Zelda 100%", grouping: "Nintendo 64", copy: { condition: "Suelto" } }));
     await repo.addItem(comic("1"));
     expect(await repo.listItems({ query: "%" })).toHaveLength(1);
     expect(await repo.listItems({ query: "nintendo" })).toHaveLength(1);
-    expect(await repo.countsByType()).toEqual({ videogame: 1, comic: 1 });
+    await pool().query("UPDATE items SET genres = '{Acción}' WHERE type = 'videogame'");
+    await pool().query("UPDATE items SET grouping = 'DC', artists = '{Artgerm}' WHERE type = 'comic'");
+    expect(await repo.listItems({ query: "ZELDA accion" })).toHaveLength(1);
+    expect(await repo.listItems({ query: "dc artgerm batman" })).toHaveLength(1);
+    expect(await repo.listItems({ query: "dc artgerm zelda" })).toHaveLength(0);
   });
 
   it("la foto propia sustituye a la portada, y se borra con el artículo", async () => {
