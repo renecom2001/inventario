@@ -5,7 +5,7 @@ import { normalizeIssue } from "../issues";
 import type { ItemType } from "../types";
 import { getJson, postJson, SourcePending, SourceUnavailable } from "./http";
 import { fetchIssueImage, metronConfigured } from "./metron";
-import { lookupStores } from "./products";
+import { lookupStores, UNCONFIRMED } from "./products";
 
 export interface Wanted {
   id: number;
@@ -85,9 +85,10 @@ async function comicCover(item: Wanted): Promise<string | null> {
   return fetchIssueImage(item.metron_id, normalizeIssue(item.issue_number));
 }
 
-async function storeCover(item: Wanted): Promise<string | null> {
+export async function storeCover(item: Pick<Wanted, "barcode" | "type">): Promise<string | null> {
   const barcode = item.barcode && parseBarcode(item.barcode);
-  return barcode ? (await lookupStores(barcode, item.type)).find((found) => found.imageUrl)?.imageUrl ?? null : null;
+  // Aquí nadie revisa el resultado: un código sin confirmar podría traer la foto de otro producto.
+  return barcode ? (await lookupStores(barcode, item.type)).find((found) => found.imageUrl && found.note !== UNCONFIRMED)?.imageUrl ?? null : null;
 }
 
 /** Solo las fuentes configuradas. Al agregar una clave la lista cambia y todo se vuelve a intentar. */

@@ -95,7 +95,9 @@ export async function lookupGeneral(barcode: Barcode, type: ItemType | null): Pr
   }];
 }
 
-interface StoreProduct { title?: string; image_url?: string; brand?: string; upc?: string; ean?: string; gtin?: string; categories?: string[] }
+interface StoreProduct { title?: string; image_url?: string; brand?: string; upc?: string; ean?: string; gtin?: string; categories?: string[]; identity?: { state?: string } }
+
+export const UNCONFIRMED = "La tienda no confirmó este código. Revisa que sea tu artículo antes de agregar.";
 
 const sameCode = (a: string, b: string) => a.replace(/^0+/, "") === b.replace(/^0+/, "");
 
@@ -107,7 +109,7 @@ export async function lookupStores(barcode: Barcode, type: ItemType | null): Pro
   const key = process.env.RETAILERAPI_KEY;
   if (!key) throw new SourceUnavailable("no tiene clave configurada");
   const data = (await getJson(
-    `https://api.retailerapi.com/v1/products/${barcode.main}?identifier_match=confirmed`,
+    `https://api.retailerapi.com/v1/products/${barcode.main}`,
     { Authorization: `Bearer ${key}` },
     (status, body) => {
       if (body.includes("scrape_pending")) throw new SourcePending();
@@ -116,14 +118,17 @@ export async function lookupStores(barcode: Barcode, type: ItemType | null): Pro
     },
   )) as StoreProduct | null;
   if (!data?.title) return [];
-  // Un número de 12 dígitos también puede ser un identificador interno de Walmart: se exige que el código coincida.
-  if (![data.upc, data.ean, data.gtin].some((code) => code && sameCode(String(code), barcode.main))) return [];
+  // Un número de 12 dígitos también puede ser un identificador interno de Walmart: se descarta si trae otro código.
+  const codes = [data.upc, data.ean, data.gtin].filter((code) => code).map(String);
+  const matches = codes.some((code) => sameCode(code, barcode.main));
+  if (codes.length > 0 && !matches) return [];
+  const confirmed = matches && data.identity?.state !== "unconfirmed";
   const itemType = type ?? guessType(data.title, (data.categories ?? []).join(" "));
   const grouping = itemType === "videogame" ? guessConsole(`${data.title} ${(data.categories ?? []).join(" ")}`) : (data.brand || null);
   return [{
     ...blank(barcode), type: itemType, title: itemType === "videogame" ? gameTitle(data.title) : data.title, grouping,
     imageUrl: data.image_url?.startsWith("https://") ? data.image_url : null,
-    source: "retailerapi", note: type === null || !grouping ? REVIEW : null,
+    source: "retailerapi", note: !confirmed ? UNCONFIRMED : type === null || !grouping ? REVIEW : null,
   }];
 }
 

@@ -67,6 +67,23 @@ it("descarta un producto de tienda con otro código", async () => {
   expect((await lookup(FC27, "videogame")).candidates).toEqual([]);
 });
 
+it("propone lo que la tienda no confirma, con un aviso", async () => {
+  replies = stores({ title: "EA SPORTS FC 27 - PlayStation 5", upc: null, identity: { state: "unconfirmed" } });
+  const { candidates } = await lookup(FC27, "videogame");
+  expect(candidates).toMatchObject([{ title: "EA SPORTS FC 27" }]);
+  expect(candidates[0]!.note).toContain("no confirmó");
+});
+
+it("cuenta qué respondió cada fuente", async () => {
+  replies = stores({ error: "not_found" }, 404);
+  expect((await lookup(FC27, "videogame")).trace).toEqual([
+    { source: "ScanDex", answer: "no tiene este código" },
+    { source: "UPCitemdb", answer: "llegó a su límite de consultas; intenta más tarde" },
+    { source: "ProductGuru", answer: "no tiene este código" },
+    { source: "RetailerAPI", answer: "no tiene este código" },
+  ]);
+});
+
 it("si las tiendas siguen buscando, se repite solo esa consulta", async () => {
   replies = stores({ error: { code: "scrape_pending" } }, 404);
   expect(await lookup(FC27, "videogame")).toMatchObject({ status: "searching", candidates: [] });

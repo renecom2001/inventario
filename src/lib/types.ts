@@ -59,4 +59,6 @@ export interface LookupResult {
    */
   status: "searching" | "found" | "not_found" | "unavailable";
   message: string | null;
+  /** Qué respondió cada fuente consultada, para entender por qué un código no se encontró. */
+  trace: { source: string; answer: string }[];
 }
