@@ -126,7 +126,7 @@ h2.bay-head { justify-content: flex-start; gap: .5rem; }
 .shelf li { position: relative; min-width: 0; }
 /* La tabla de la repisa sigue hasta el borde aunque la fila no se llene. */
 .shelf li::before {
-  content: ""; position: absolute; z-index: -1; top: calc(var(--h) + 1rem); left: -2rem; width: 100vw; height: 1.0625rem; background: var(--board);
+  content: ""; position: absolute; z-index: -1; top: calc(var(--h) + 1rem); left: -2rem; width: calc(100vw + 4rem); height: 1.0625rem; background: var(--board);
 }
 .shelf a { position: relative; display: block; text-decoration: none; }
 .stand { height: calc(var(--h) + 1rem); display: flex; align-items: flex-end; padding-inline: .5rem; }
@@ -155,6 +155,7 @@ h2.bay-head { justify-content: flex-start; gap: .5rem; }
 .tabs a span { font-weight: 400; font-variant-numeric: tabular-nums; }
 .tabs a:active { transform: scaleY(1.08); }
 .tabs a:focus-visible { outline-offset: -5px; outline-color: var(--ink-dark); }
+.dividers { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 .tabs-name { font-size: 1rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--soft); }
 
 /* Artículos: cada tipo con la proporción de su empaque. */

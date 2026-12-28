@@ -40,6 +40,12 @@ La cámara solo funciona con HTTPS, que Railway ya incluye.
 
 Cada artículo muestra tu foto si le pusiste una, si no la portada que encuentre la app y, si tampoco hay, una dibujada. Las fotos se guardan reducidas en PostgreSQL. Las portadas se buscan solas, de a pocas, al agregar un artículo y al abrir el inicio: IGDB para juegos, Metron para cómics, Cover Art Archive para vinilos (sin clave) y RetailerAPI para lo demás.
 
+### Cómo se organiza
+
+El inicio muestra los últimos 6 artículos y, por tipo, separadores para entrar: videojuegos por consola y género, cómics por editorial, artista de portada y serie, vinilos por género y artista, Blu-ray por género y formato. La búsqueda combina palabras: `dc artgerm batman`.
+
+Estos datos se completan solos, también para lo ya guardado: Wikidata y Wikipedia dan género y sinopsis de juegos y películas sin clave (IGDB los complementa si está configurada), MusicBrainz da el género de los vinilos sin clave, y Metron da editorial y artista de los cómics. El artista de una variante se toma del nombre que le da Metron; si no lo dice, queda sin artista.
+
 Si ninguna fuente conoce el código, los datos se capturan una vez y quedan guardados con él. Los videojuegos se pueden buscar por nombre en Wikidata, que no pide clave.
 
 ### Comprobar la conexión
