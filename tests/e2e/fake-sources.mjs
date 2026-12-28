@@ -22,8 +22,8 @@ function answer(url) {
   }
   if (url.hostname === "api.retailerapi.com") {
     if (!url.pathname.endsWith("/014633385915")) return { status: 404, error: "not_found" };
-    // Como un código nuevo de verdad: la primera vez sigue buscando.
-    return storeCalls++ === 0 ? { status: 404, error: "scrape_pending" } : { title: "EA SPORTS FC 27 - PlayStation 5", upc: "014633385915" };
+    // Como un código nuevo de verdad: sigue buscando en la prueba de arranque y en el primer escaneo.
+    return storeCalls++ < 2 ? { status: 404, error: "scrape_pending" } : { title: "EA SPORTS FC 27 - PlayStation 5", upc: "014633385915" };
   }
   if (url.hostname === "id.twitch.tv") return { access_token: "t", expires_in: 5000 };
   if (url.hostname === "api.igdb.com") return [{ name: "Super Mario 64", cover: { image_id: "co64" }, platforms: [{ name: "Nintendo 64" }] }];
