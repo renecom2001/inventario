@@ -7,6 +7,7 @@ export interface ObjectData {
   title: string;
   grouping: string | null;
   image_url: string | null;
+  own_photo: boolean;
   issue_number: string | null;
   best_grade: number | null;
 }
@@ -47,6 +48,15 @@ export function CollectionObject({ item }: { item: ObjectData }) {
   const platform = type === "videogame" ? PLATFORMS.find(([pattern]) => pattern.test(grouping ?? ""))?.[1] ?? "#33404a" : undefined;
   const style = { "--ink": ink, "--on": on, "--platform": platform, "--title": `${titleSize(title, type === "comic" ? 92 : 118)}cqw` } as CSSProperties;
   const strip = type === "videogame" || type === "bluray";
+
+  if (item.own_photo) {
+    return (
+      <span className={`object photo photo-${type}`} aria-hidden="true">
+        <Cover src={item.image_url!} />
+        {grade !== null && <span className="photo-grade">{grade.toFixed(1)}</span>}
+      </span>
+    );
+  }
 
   const body = (
     <span className={`obj obj-${type}${type === "bluray" && /4k|uhd/i.test(grouping ?? "") ? " uhd" : ""}`} style={style}>

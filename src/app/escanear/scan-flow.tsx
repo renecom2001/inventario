@@ -200,7 +200,7 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
 
   return (
     <div className="stack">
-      {saved && <p className="notice" role="status"><Link href={saved.seriesId ? `/serie/${saved.seriesId}` : `/articulo/${saved.itemId}`}>{saved.title}</Link> ya está en tu inventario.</p>}
+      {saved && <p className="notice" role="status"><Link href={saved.seriesId ? `/serie/${saved.seriesId}` : `/articulo/${saved.itemId}`}>{saved.title}</Link> ya está en tu inventario.{saved.photoError && ` La foto no se guardó: ${saved.photoError} Agrégala desde el artículo.`}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       <Scanner onCode={onCode} waitAddon={type === null || type === "comic"} />
       <label className="check"><input type="checkbox" checked={batch} onChange={(e) => setBatch(e.target.checked)} />Escanear varios seguidos</label>

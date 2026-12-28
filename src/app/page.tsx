@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { Dock } from "@/components/dock";
 import { Ghost } from "@/components/object";
 import { Shelf } from "@/components/shelf";
 import { requireSession } from "@/lib/api";
+import { fillCovers } from "@/lib/lookup/covers";
 import { countsByType, listItems, listPending, listSeries, type ItemRow } from "@/lib/repo";
 import { ITEM_TYPES, TYPE_INFO } from "@/lib/types";
 
@@ -40,6 +42,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     );
   }
 
+  // Completa de a pocos las portadas que falten; se ven en la siguiente visita.
+  after(fillCovers);
   const [counts, pending, series] = await Promise.all([countsByType(), listPending(), listSeries()]);
   const filled = ITEM_TYPES.filter((type) => counts[type]);
   const empty = ITEM_TYPES.filter((type) => !counts[type]);

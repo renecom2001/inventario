@@ -5,10 +5,12 @@ import type { SeriesOption } from "@/lib/lookup/metron";
 import { CONSOLE_NAMES } from "@/lib/consoles";
 import { ITEM_TYPES, TYPE_INFO, type Candidate, type GameOption, type ItemType } from "@/lib/types";
 import { CopyFields, readCopy } from "./copy-fields";
+import { shrinkPhoto, uploadPhoto } from "./photo";
+import { PhotoInput } from "./photo-input";
 import { messageOf, request } from "./request";
 
 export interface KnownSeries { name: string; yearBegan: number | null; metronId: number | null }
-export interface Saved { itemId: number; seriesId: number | null; title: string }
+export interface Saved { itemId: number; seriesId: number | null; title: string; photoError?: string }
 
 interface Props {
   start: Partial<Candidate>;
@@ -27,6 +29,7 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
   const [options, setOptions] = useState<SeriesOption[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<{ blob: Blob; preview: string } | null>(null);
   // Un solo identificador por formulario: repetir el envío no duplica el ejemplar.
   const [clientId] = useState(() => crypto.randomUUID());
   const alert = useRef<HTMLParagraphElement>(null);
@@ -75,6 +78,16 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
     else if (!picked.consoles.includes(grouping)) setGrouping("");
   }
 
+  async function pickPhoto(file: File) {
+    setError(null);
+    try {
+      const blob = await shrinkPhoto(file);
+      setPhoto({ blob, preview: URL.createObjectURL(blob) });
+    } catch (caught) {
+      showError(caught);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -88,7 +101,9 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
         series: type === "comic" ? series : null, issueNumber: form.get("issueNumber"),
         copy: readCopy(form),
       });
-      onSaved({ ...saved, title: type === "comic" ? `${series.name} #${form.get("issueNumber")}` : title });
+      // El artículo ya quedó guardado: si la foto falla se avisa, pero no se repite el alta.
+      const photoError = photo ? await uploadPhoto(saved.itemId, photo.blob).then(() => undefined, messageOf) : undefined;
+      onSaved({ ...saved, photoError, title: type === "comic" ? `${series.name} #${form.get("issueNumber")}` : title });
     } catch (caught) {
       showError(caught);
       setBusy(false);
@@ -106,7 +121,8 @@ export function ItemForm({ start, known, onSaved, onCancel }: Props) {
           </label>
         ))}
       </fieldset>
-      {start.imageUrl && <img className="cover" src={start.imageUrl} alt="" referrerPolicy="no-referrer" />}
+      {(photo || start.imageUrl) && <img className="cover" src={photo?.preview ?? start.imageUrl!} alt={photo ? "Tu foto" : ""} referrerPolicy="no-referrer" />}
+      <PhotoInput text={photo ? "Cambiar foto" : "Ponerle mi foto"} disabled={busy} onPick={pickPhoto} />
       {start.note && <p className="notice">{start.note}</p>}
 
       {type === "comic" ? (

@@ -14,7 +14,7 @@ mkdirSync(shots, { recursive: true });
 const video = `${shots}/comic.y4m`;
 writeBarcodeVideo(video, "759606095582", "00111");
 
-const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", RETAILERAPI_KEY: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
+const env = { ...process.env, DATABASE_URL: url, APP_PASSWORD: "prueba-e2e", SESSION_SECRET: "s".repeat(40), METRON_TOKEN: "x", TWITCH_CLIENT_ID: "x", TWITCH_CLIENT_SECRET: "x", RETAILERAPI_KEY: "x", NODE_OPTIONS: "--import ./tests/e2e/fake-sources.mjs" };
 execFileSync("node", ["scripts/migrate.mjs"], { env: { ...process.env, DATABASE_URL: url } });
 const db = new pg.Client({ connectionString: url });
 await db.connect();
@@ -92,6 +92,9 @@ try {
   const plain = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await context.storageState() });
   await plain.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("x", "NotAllowedError")); });
   plain.setDefaultTimeout(10_000);
+  for (const each of [context, plain]) {
+    await each.route("https://images.igdb.com/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" fill="#1f4fae"/></svg>' }));
+  }
   const page2 = await plain.newPage();
   page2.on("pageerror", (error) => problems.push(error.message));
   await page2.goto(`${base}/escanear?tipo=videogame`);
@@ -136,10 +139,13 @@ try {
   await page2.getByRole("radio", { name: "LEGO" }).check();
   await page2.getByLabel("Nombre").fill("Millennium Falcon 75192");
   await page2.getByLabel("Tema").fill("Star Wars");
+  await page2.getByLabel("Ponerle mi foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await photo("") });
+  await page2.getByAltText("Tu foto").waitFor();
   await page2.getByText("Agregar al inventario").click();
   await page2.getByText("ya está en tu inventario").waitFor();
   await page2.goto(`${base}/pendientes`);
   await page2.getByText("No queda ninguno por revisar.").waitFor();
+  assert.equal((await db.query("SELECT i.title FROM photos p JOIN items i ON i.id = p.item_id")).rows[0].title, "Millennium Falcon 75192");
 
   // Un juego que ninguna fuente conoce se busca por nombre, y después su código ya se reconoce
   await page2.goto(`${base}/escanear?tipo=videogame`);
@@ -170,6 +176,22 @@ try {
   assert.equal(await page2.getByLabel("Consola", { exact: true }).inputValue(), "PlayStation 5");
   await page2.getByText("Agregar al inventario").click();
   await page2.getByText("ya está en tu inventario").waitFor();
+
+  // La portada de un juego sin imagen se busca sola, y la foto propia manda sobre ella
+  const { rows: [mario] } = await db.query("SELECT id FROM items WHERE title = 'Super Mario 64'");
+  for (let i = 0; i < 40 && !(await db.query("SELECT image_url FROM items WHERE id = $1", [mario.id])).rows[0].image_url; i++) await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.match((await db.query("SELECT image_url FROM items WHERE id = $1", [mario.id])).rows[0].image_url, /igdb.*co64/);
+  await page2.goto(`${base}/articulo/${mario.id}`);
+  await page2.getByRole("link", { name: "Portada de IGDB" }).waitFor();
+  await page2.getByLabel("Ponerle mi foto").setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await photo(upcBits("045496870010")) });
+  const mine = page2.getByAltText("Tu foto de Super Mario 64");
+  await mine.waitFor();
+  await page2.waitForFunction(() => document.querySelector(".stage-photo")?.naturalWidth > 0);
+  assert.equal(await mine.evaluate((image) => Math.max(image.naturalWidth, image.naturalHeight)), 1100);
+  assert.equal((await fetch(base + (await mine.getAttribute("src")))).status, 401);
+  await page2.screenshot({ path: `${shots}/8-foto.png` });
+  await page2.getByRole("button", { name: "Quitar mi foto" }).click();
+  await page2.getByRole("link", { name: "Portada de IGDB" }).waitFor();
 
   // Borrar el último ejemplar devuelve el número a los faltantes
   await page.goto(`${base}/serie/1`);
