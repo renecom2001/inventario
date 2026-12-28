@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Dock } from "@/components/dock";
 import { CollectionObject } from "@/components/object";
 import { requireSession } from "@/lib/api";
+import { DIMENSIONS, typeHref, valuesOf } from "@/lib/organize";
 import { getItem } from "@/lib/repo";
 import { TYPE_INFO } from "@/lib/types";
 import { PhotoTools } from "./photo-tools";
@@ -23,7 +24,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const { item, copies } = found;
   const info = TYPE_INFO[item.type];
   const coverSource = COVER_SOURCES.find(({ host }) => item.image_url?.startsWith(host));
-  const facts: [string, string | number | null][] = [[info.grouping, item.grouping], ["Variante o edición", item.variant], ["Año", item.year], ["Código de barras", item.barcode]];
+  const facts: [string, string | number | null][] = [["Variante o edición", item.variant], ["Año", item.year], ["Código de barras", item.barcode]];
 
   return (
     <>
@@ -35,7 +36,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className="stack">
           <h1>{item.title}</h1>
+          {item.synopsis && (
+            <div className="synopsis">
+              <p lang={item.synopsis_lang ?? undefined}>{item.synopsis}</p>
+              {item.synopsis_url && <p className="small"><a href={item.synopsis_url} target="_blank" rel="noopener">{item.synopsis_url.includes("wikipedia.org/") ? "Texto de Wikipedia, CC BY-SA" : "Texto de IGDB"}</a></p>}
+            </div>
+          )}
           <dl className="facts">
+            {DIMENSIONS[item.type].filter((d) => d.key !== "serie" && d.of(item).length > 0).map((d) => (
+              <div key={d.key}><dt className="muted">{d.name}</dt><dd>{valuesOf(d, item).map((value, i) => <span key={value}>{i > 0 && ", "}<Link href={typeHref(item.type, { [d.key]: value })}>{value}</Link></span>)}</dd></div>
+            ))}
             {facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt className="muted">{label}</dt><dd>{value}</dd></div>)}
           </dl>
           <PhotoTools id={item.id} own={item.own_photo} />

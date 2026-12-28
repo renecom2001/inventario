@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { gameCover, plain, vinylCover } from "../src/lib/lookup/covers";
+import { gameCover, vinylCover } from "../src/lib/lookup/covers";
+import { plain } from "../src/lib/lookup/names";
 
 let calls: string[];
 let respond: (url: string, body: string) => unknown;
