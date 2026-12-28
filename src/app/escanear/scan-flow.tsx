@@ -12,7 +12,7 @@ type Step =
   | { name: "scan" }
   | { name: "looking"; code: string; slow: boolean }
   | { name: "result"; result: LookupResult }
-  | { name: "form"; start: Partial<Candidate>; code: string | null };
+  | { name: "form"; start: Partial<Candidate>; code: string | null; trace?: LookupResult["trace"] };
 
 interface LogEntry { code: string; text: string; href: string | null }
 
@@ -56,17 +56,21 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
     setError(null);
     try {
       let result = await request<LookupResult>(lookupPath(code, as));
+      const trace = result.trace;
       for (let i = 0; i < RETRIES && result.status === "searching" && search.current === current; i++) {
         setStep({ name: "looking", code, slow: true });
         await pause(RETRY_MS);
-        if (search.current === current) result = await request<LookupResult>(`${lookupPath(code, as)}&otra`);
+        if (search.current === current) {
+          result = await request<LookupResult>(`${lookupPath(code, as)}&otra`);
+          trace.splice(-1, 1, ...result.trace);
+        }
       }
       if (search.current !== current) return;
       if (result.status === "searching") result = { ...result, message: "Las tiendas tardaron demasiado en responder. Completa los datos: se guardan con su código y la próxima vez la app lo reconoce." };
       const [only] = result.candidates;
       if (result.owned.length === 0 && result.candidates.length === 1 && only) setStep({ name: "form", start: only, code });
       else if (result.owned.length === 0 && result.candidates.length === 0 && blankFrom(code, as).type !== "comic") {
-        setStep({ name: "form", start: { ...blankFrom(code, as), note: result.message }, code });
+        setStep({ name: "form", start: { ...blankFrom(code, as), note: result.message }, code, trace });
       } else setStep({ name: "result", result });
     } catch (caught) {
       if (search.current !== current) return;
@@ -132,7 +136,18 @@ export function ScanFlow({ known, initialType, initialCode, start }: Props) {
   }
 
   if (step.name === "form") {
-    return <ItemForm start={step.start} known={known} onSaved={(result) => finish(result, step.code)} onCancel={() => setStep({ name: "scan" })} />;
+    return (
+      <div className="stack">
+        <ItemForm start={step.start} known={known} onSaved={(result) => finish(result, step.code)} onCancel={() => setStep({ name: "scan" })} />
+        {step.trace && (
+          <details>
+            <summary>Qué respondió cada fuente</summary>
+            <p className="small">Código {step.code}</p>
+            <ul className="small">{step.trace.map(({ source, answer }) => <li key={source}>{source}: {answer}</li>)}</ul>
+          </details>
+        )}
+      </div>
+    );
   }
 
   if (step.name === "looking") {

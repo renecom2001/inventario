@@ -145,6 +145,9 @@ try {
   await page2.goto(`${base}/escanear?tipo=videogame`);
   await type2("5035228125216");
   await page2.getByText("Este código no está en las fuentes gratuitas").waitFor();
+  await page2.getByText("Qué respondió cada fuente").click();
+  await page2.getByText("RetailerAPI: no tiene este código").waitFor();
+  await page2.screenshot({ path: `${shots}/11-fuentes.png`, fullPage: true });
   await page2.getByLabel("Nombre").fill("FC 27");
   await page2.getByRole("button", { name: "Buscar juego por nombre" }).click();
   await page2.screenshot({ path: `${shots}/8-juego.png`, fullPage: true });

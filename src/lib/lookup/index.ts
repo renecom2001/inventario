@@ -31,7 +31,7 @@ export async function lookup(raw: string, type: ItemType | null, again = false):
   const barcode = parseBarcode(raw);
   if (!barcode) throw new InputError("Ese código no es válido. Revisa los dígitos.");
 
-  const base = { barcode: barcode.code, owned: await findOwned(barcode.code), candidates: [] as Candidate[] };
+  const base = { barcode: barcode.code, owned: await findOwned(barcode.code), candidates: [] as Candidate[], trace: [] as LookupResult["trace"] };
   if (base.owned.length > 0) return { ...base, status: "found", message: null };
 
   const sources = sourcesFor(barcode, type).filter((source) => !again || source.name === STORES);
@@ -44,8 +44,10 @@ export async function lookup(raw: string, type: ItemType | null, again = false):
   for (const source of sources) {
     try {
       const candidates = await source.run();
+      base.trace.push({ source: source.name, answer: candidates.length > 0 ? "lo encontró" : "no tiene este código" });
       if (candidates.length > 0) return { ...base, candidates, status: "found", message: null };
     } catch (error) {
+      base.trace.push({ source: source.name, answer: error instanceof SourcePending ? "sigue buscando" : error instanceof SourceUnavailable ? error.message : "falló" });
       if (error instanceof SourcePending) return { ...base, status: "searching", message: "Las tiendas aún estaban buscando este código. Ábrelo de nuevo para completarlo." };
       if (!(error instanceof SourceUnavailable)) throw error;
       failures.push(`${source.name} ${error.message}`);
